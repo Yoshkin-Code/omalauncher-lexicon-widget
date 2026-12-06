@@ -9,6 +9,12 @@ The widget is OWL, in the launcher. The skill lives in
 [its own repository](https://github.com/Yoshkin-Code/lexicon): Markdown that works on Linux, macOS and
 Windows, needing only the JSON file.
 
+## Screenshots
+
+| the tile | the full view |
+|---|---|
+| ![The 2×2 tile on home, with a word and the new-word field](screenshots/tile.jpg) | ![The full view: the word list, an explanation in a popup and the explain switch](screenshots/view.jpg) |
+
 ## Features
 
 - **The tile**, 2×2 (and no smaller), shows the number of words, the newest word and how often it's been used.
