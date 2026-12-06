@@ -24,6 +24,8 @@ The screenshots show the Russian interface; the widget follows the phone's langu
 - **In your language**: English and Russian for now; the widget follows the phone's language (OWL 16).
 - **Private**: the list is a plain local JSON file; nothing is sent anywhere.
 - **Synced with the `lexicon` skill**: the agent's `/lexicon <word>` and the widget write the same file.
+- **On only when the AI is set up for it**: if the global rules don't mention the lexicon, the widget asks
+  and stays inactive until they do (see [First start](#first-start)).
 
 ## Requirements
 
@@ -35,6 +37,9 @@ The screenshots show the Russian interface; the widget follows the phone's langu
   uses it.
 - **`lexicon.sh`**, the small helper the widget runs to add, remove and prune words. Copy it from this repo;
   the `lexicon` skill for OpenCode keeps its words in the same file but doesn't ship this script.
+- **A lexicon rule in the AI's global rules** (`~/.config/opencode/AGENTS.md`). The widget checks for it and
+  stays inactive until it's there; the setup screen offers to add it. This is what makes the assistant
+  actually use the words, not just store them.
 
 ## Install
 
@@ -59,6 +64,22 @@ owl-check ~/.config/omalauncher/widgets/lexicon.owl
 ```
 
 It prints the layout errors and a path to a PNG of the tile and of the full view.
+
+## First start
+
+The widget only turns on once the AI's global rules tell it to use the lexicon. It reads
+`~/.config/opencode/AGENTS.md`; if `lexicon` isn't mentioned there, the tile says **setup needed** and the
+widget stays inactive: no word field, no microphone, no list.
+
+Tap the tile to open the setup:
+
+- **add the rule** appends a short `## Lexicon` section to that file for you;
+- **open the rules** opens the file in the editor (`omarchy-edit`) if you'd rather write your own;
+- **not now** closes it and leaves the widget off.
+
+The file is watched, so the widget turns on as soon as the rule is there — and off again if you remove it.
+
+<img src="setup.png" alt="setup needed" width="180"> <img src="setup-screen.png" alt="the setup screen" width="300">
 
 ## Use
 
@@ -98,6 +119,9 @@ lexicon.sh remove-old 2026-11-06    # drop everything added before that date
   stays one argument. Only `jq` and coreutils are needed.
 - `source said = android.speech` adds the transcript when dictation stops. `strings { en { … } ru { … } }`
   keeps the text in the phone's language.
+- `source rules = file("~/.config/opencode/AGENTS.md")` and `contains(lower(rules), "lexicon")` decide whether
+  the widget is active. **add the rule** runs `grep -qi lexicon … || printf … >> …`, so it's a no-op once the
+  rule is there; the same file watcher turns the widget on without a restart.
 - One self-contained `.owl` file: copy it, and the launcher does the rest. The helper script is a separate
   file because the same script is shared with the skill.
 
