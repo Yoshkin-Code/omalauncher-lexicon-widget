@@ -1,12 +1,13 @@
 # lexicon
 
-A 2×2 home-screen widget for [Omalauncher](https://github.com/SimonSchubert/omalauncher) and a portable
-vocabulary skill for your AI agent. Add a word on the home screen by typing or dictating it; the assistant
-meets it again when it writes to you. Both sides use one plain JSON list, with no lock-in to an AI vendor or
-an operating system.
+A 2×2 home-screen widget for [Omalauncher](https://github.com/SimonSchubert/omalauncher) and a tile for
+the portable [lexicon skill](https://github.com/Yoshkin-Code/lexicon). Add a word on the home screen by
+typing or dictating it; the assistant meets it again when it writes to you. Both sides use one plain JSON
+list, with no lock-in to an AI vendor or an operating system.
 
-The widget is OWL, in the launcher. The skill is Markdown and works on Linux, macOS and Windows: it only
-needs the JSON file, nothing to install.
+The widget is OWL, in the launcher. The skill lives in
+[its own repository](https://github.com/Yoshkin-Code/lexicon): Markdown that works on Linux, macOS and
+Windows, needing only the JSON file.
 
 ## Features
 
@@ -24,8 +25,9 @@ needs the JSON file, nothing to install.
 - **Edit a word:** tap ✎ on a row, change the spelling and save. A word already in the list is refused. Tapping
   the word itself shows its explanation, if there is one, or offers to ask for one.
 - **In your language**: English and Russian for now; the widget follows the phone's language (OWL 16).
-- **Any agent**: the skill is plain Markdown and reads a plain JSON file, so it fits OpenCode, Claude Code,
-  Codex, Gemini CLI or any other agent that can load a skill or custom instructions.
+- **Any agent**: the [skill](https://github.com/Yoshkin-Code/lexicon) is plain Markdown and reads a plain
+  JSON file, so it fits OpenCode, Claude Code, Codex, Gemini CLI or any other agent that can load a skill or
+  custom instructions.
 - **One list**: the agent and the home screen read and write the same file, so a word saved in either place
   shows up in the other.
 - **Private by default**: the list is a local JSON file. Explanations are off until you turn them on; then the
@@ -86,6 +88,20 @@ a fresh one the next time you add that word. Removing or renaming a word drops i
 - **A lexicon rule in the AI's global instructions**. The widget checks the usual files and stays inactive
   until it finds the rule; the setup screen offers to add it.
 
+## The skill
+
+The skill is not copied into this repository. It lives in
+[Yoshkin-Code/lexicon](https://github.com/Yoshkin-Code/lexicon) and is installed from there:
+
+```sh
+git clone https://github.com/Yoshkin-Code/lexicon.git
+```
+
+Copy its `SKILL.md` (or the whole folder) into your agent's skills folder — for example
+`~/.config/opencode/skill/lexicon/` for OpenCode or `~/.claude/skills/lexicon/` for Claude Code. The
+[skill's README](https://github.com/Yoshkin-Code/lexicon#install) has the other agents and the custom
+instructions route.
+
 ## Install
 
 ```sh
@@ -96,14 +112,8 @@ mkdir -p ~/.config/omalauncher/widgets
 cp widget.owl ~/.config/omalauncher/widgets/lexicon.owl
 ```
 
-The tile appears on home within a second; drag it where you like. Then give the list to your agent:
-
-- **Skills**: copy `skill/lexicon` into your agent's skills folder — for example
-  `~/.config/opencode/skill/lexicon/` for OpenCode or `~/.claude/skills/lexicon/` for Claude Code. On
-  Windows those live under `%USERPROFILE%` instead of `~`.
-- **Custom instructions**: paste the rules from `skill/lexicon/SKILL.md` into the agent's instructions.
-
-Finally, add the rule that makes the assistant actually use the list to its **global instructions** (see
+The tile appears on home within a second; drag it where you like. Then install the
+[skill](#the-skill) and add the rule below to the AI's **global instructions** (see
 [the snippet](#the-rule)). The widget's setup can do it for the common files; otherwise paste it yourself.
 
 On the phone you can also check the widget the way the launcher sees it:
@@ -145,8 +155,9 @@ settings (the prompt bar's agent menu), then the switch becomes available.
 ```markdown
 ## Lexicon
 
-Use the lexicon skill for the words in ~/.lexicon/words.json: when you write text to the user, weave them in
-naturally where they fit, use each exactly as saved, and bump its used count when it is used.
+Use the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json:
+when you write text to the user, weave them in naturally where they fit, use each exactly as saved, and
+bump its used count when it is used.
 ```
 
 On Windows, write `%USERPROFILE%\.lexicon\words.json` instead of the `~` path.
@@ -174,7 +185,7 @@ The skill's commands, from the agent:
 - remove one or several;
 - offer to drop the words older than a month.
 
-See `skill/lexicon/SKILL.md` for the exact rules.
+See the [skill repository](https://github.com/Yoshkin-Code/lexicon) for the exact rules.
 
 ## How it works
 
@@ -195,8 +206,8 @@ See `skill/lexicon/SKILL.md` for the exact rules.
 - The widget is active when any of the global instruction files above contains `lexicon`. **add the rule**
   runs `grep -qi lexicon … || printf … >> …`, so it's a no-op once the rule is there; the same file watcher
   turns the widget on without a restart.
-- One self-contained `.owl` file: copy it, and the launcher does the rest. The skill is one Markdown file and
-  one JSON path; nothing to build.
+- One self-contained `.owl` file: copy it, and the launcher does the rest. The skill lives in its own
+  [repository](https://github.com/Yoshkin-Code/lexicon): one Markdown file and one JSON path; nothing to build.
 
 ## Updating
 

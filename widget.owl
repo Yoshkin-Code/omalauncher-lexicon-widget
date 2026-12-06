@@ -7,7 +7,7 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, and to remove words older than 30 days."
-    version: "1.6"
+    version: "1.7"
     license: "MIT"
     category: "education"
   }
@@ -30,6 +30,7 @@ widget "lexicon" {
       setupText: "The widget works together with the lexicon skill: the assistant uses the words you save. Add it to the AI's global rules, so the list is actually used. Until then the widget stays off."
       setupMissing: "No lexicon rule in"
       setupAdd: "add the rule"
+      setupSkill: "open the skill"
       setupOpen: "open the rules"
       setupLater: "not now"
       explainSetting: "explain new words"
@@ -62,6 +63,7 @@ widget "lexicon" {
       setupText: "Виджет работает вместе со скиллом lexicon: ассистент использует сохранённые слова. Добавьте его в глобальные правила ИИ, чтобы список действительно работал. Пока правила нет, виджет выключен."
       setupMissing: "В правилах нет упоминания lexicon:"
       setupAdd: "добавить правило"
+      setupSkill: "открыть скилл"
       setupOpen: "открыть правила"
       setupLater: "не сейчас"
       explainSetting: "объяснять новые слова"
@@ -368,7 +370,12 @@ esac
         Button {
           text: str.setupAdd
           color: accent
-          onTap: run("grep -qi lexicon ${rulesPath} || printf '\n## Lexicon\n\nUse the lexicon skill for the words in ~/.lexicon/words.json: when you write text to the user, weave them in naturally where they fit, use each exactly as saved, and bump its used count when it is used.\n' >> ${rulesPath}")
+          onTap: run("grep -qi lexicon ${rulesPath} || printf '\n## Lexicon\n\nUse the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json: when you write text to the user, weave them in naturally where they fit, use each exactly as saved, and bump its used count when it is used.\n' >> ${rulesPath}")
+        }
+        Button {
+          text: str.setupSkill
+          color: muted
+          onTap: url("https://github.com/Yoshkin-Code/lexicon")
         }
         Button {
           text: str.setupOpen
