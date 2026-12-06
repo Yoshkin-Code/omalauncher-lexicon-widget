@@ -1,0 +1,165 @@
+widget "lexicon" {
+  page: 1
+  order: 10
+  size: 2x2
+  minSize: 2x2
+
+  meta {
+    owl: 16
+    description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; open it for the full list, usage counts, and to remove words older than 30 days."
+    version: "1.3"
+    license: "MIT"
+    category: "education"
+  }
+
+  // Read in the phone's language: Russian here, English everywhere else.
+  strings {
+    en {
+      title: "lexicon"
+      empty: "no words yet"
+      placeholderTile: "new word"
+      placeholderScreen: "type or dictate a word"
+      note: "Dictation is recognised by the phone, in the phone's language. To save a word in another language, type it by hand."
+      removeOld: k => "remove all old (${k})"
+      allWords: "all words"
+      emptyList: "no words yet — add one above."
+      old: "old"
+    }
+    ru {
+      title: "лексикон"
+      empty: "пока пусто"
+      placeholderTile: "слово"
+      placeholderScreen: "наберите или продиктуйте слово"
+      note: "Диктовку распознаёт телефон, на языке системы. Слово на другом языке наберите вручную."
+      removeOld: k => "удалить старые (${k})"
+      allWords: "все слова"
+      emptyList: "пока нет слов — добавьте выше."
+      old: "старое"
+    }
+  }
+
+  requires { pacman: ["jq"] }
+
+  // The same words.json the lexicon skill reads and writes, so both stay in sync.
+  source words = file("~/.config/opencode/lexicon/words.json") json
+  source now = clock every 1m
+  source said = android.speech
+
+  let day = 24 * 60 * 60
+  let list = (words == null || words == "") ? [] : words
+  let old = list.filter(w => (parseTime(w.added) ?? now) < now - 30 * day)
+  let byNew = list.sortBy(w => -(parseTime(w.added) ?? 0))
+  let last = byNew[0]
+
+  // Dictation: when the microphone stops, add what was heard as one word.
+  on said.final {
+    if value {
+      let w = trim(value)
+      if w != "" { run("bash ~/.config/opencode/lexicon/lexicon.sh add ${sh(w)}") }
+    }
+  }
+
+  onTap: screen()
+
+  Column {
+    gap: 2
+    fill: true
+    Row {
+      align: center
+      Text { text: str.title; style: muted; weight: 1; maxLines: 1 }
+      Text { text: len(list) == 0 ? "—" : "${len(list)}"; style: title; color: len(old) > 0 ? accent : foreground; maxLines: 1 }
+    }
+    Row {
+      align: center
+      Text { text: last == null ? str.empty : last.word; style: body; weight: 1; maxLines: 1 }
+      if last != null && (last.used ?? 0) > 0 {
+        Text { text: "×${last.used ?? 0}"; style: small; color: muted; maxLines: 1 }
+      }
+    }
+    Spacer { weight: 1 }
+    Row {
+      gap: 6
+      align: center
+      Text { text: said.listening ? "⏹" : "🎤"; fontSize: 22; onTap: speech("toggle") }
+      Input {
+        placeholder: str.placeholderTile
+        clear: true
+        weight: 1
+        onSubmit: {
+          let w = trim(value)
+          if w != "" { run("bash ~/.config/opencode/lexicon/lexicon.sh add ${sh(w)}") }
+        }
+      }
+    }
+  }
+
+  screen {
+    title: str.title
+
+    Column {
+      padding: 16
+      gap: 10
+
+      Row {
+        gap: 8
+        align: center
+        Text { text: said.listening ? "⏹" : "🎤"; fontSize: 22; onTap: speech("toggle") }
+        Input {
+          placeholder: str.placeholderScreen
+          clear: true
+          weight: 1
+          onSubmit: {
+            let w = trim(value)
+            if w != "" { run("bash ~/.config/opencode/lexicon/lexicon.sh add ${sh(w)}") }
+          }
+        }
+      }
+
+      // Dictation is Android's own speech recognition, in the phone's language:
+      // it can't hear a word in another language, so that one is typed.
+      Text {
+        text: str.note
+        style: small
+        color: muted
+      }
+
+      if len(old) > 0 {
+        Button {
+          text: str.removeOld(len(old))
+          color: muted
+          onTap: run("bash ~/.config/opencode/lexicon/lexicon.sh remove-old ${sh(fmtTime(now - 30 * day, "yyyy-MM-dd"))}")
+        }
+      }
+
+      Text { text: str.allWords; style: label; color: muted; maxLines: 1 }
+
+      if len(byNew) == 0 {
+        Text { text: str.emptyList; style: small; color: muted }
+      }
+
+      Column {
+        lazy: true
+        weight: 1
+        gap: 2
+        for w, i in byNew key w.word {
+          let t = parseTime(w.added)
+          let isOld = t != null && t < now - 30 * day
+          Row {
+            padding: [12, 9]
+            radius: 8 * corners
+            background: alpha(foreground, 0.06)
+            Text { text: w.word; weight: 1; maxLines: 1 }
+            if (w.used ?? 0) > 0 {
+              Text { text: "×${w.used ?? 0}"; style: small; color: muted; maxLines: 1 }
+            }
+            if isOld {
+              Text { text: str.old; style: small; color: accent; maxLines: 1 }
+            }
+            Text { text: w.added; style: small; color: muted; maxLines: 1 }
+            Text { text: "✕"; color: muted; onTap: run("bash ~/.config/opencode/lexicon/lexicon.sh remove ${sh(w.word)}") }
+          }
+        }
+      }
+    }
+  }
+}
