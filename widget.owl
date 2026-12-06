@@ -7,7 +7,7 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, and to remove words older than 30 days."
-    version: "1.9"
+    version: "1.10"
     license: "MIT"
     category: "education"
   }
@@ -258,33 +258,35 @@ esac
           shownWords = list + [{word: w, added: fmtTime(now, "yyyy-MM-dd"), used: 0}]
         }
         run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
-        if explainOn && aiReady {
-          popupWord = w
-          if note == null || (note.lang ?? "") != lang() { askWord = w; askTick = askTick + 1 }
+        // From the tile the explanation is only fetched, never shown: it waits
+        // in notes.json until the widget is opened.
+        if explainOn && aiReady && (note == null || (note.lang ?? "") != lang()) {
+          askWord = w
+          askTick = askTick + 1
         }
       }
     }
   }
 
-  // The explanation card, shared by the tile and the full view. The tile's is
-  // smaller, so a long note still fits there.
-  component Explain(w, compact = false) {
+  // The explanation card of the full view. The tile only reads the note list,
+  // so home never shows an explanation, whether or not one is already saved.
+  component Explain(w) {
     Column {
-      gap: compact ? 4 : 8
+      gap: 8
       Row {
         gap: 8
         align: center
-        Text { text: w; style: compact ? "small" : "title"; weight: 1; maxLines: 1; font: sans }
-        Text { text: "✕"; color: muted; fontSize: compact ? 18 : 20; onTap: popupWord = "" }
+        Text { text: w; style: "title"; weight: 1; maxLines: 1; font: sans }
+        Text { text: "✕"; color: muted; fontSize: 20; onTap: popupWord = "" }
       }
       if popupNote != null {
-        Text { text: popupNote.text ?? ""; style: compact ? "small" : "body"; font: sans; maxLines: compact ? 8 : 1000 }
+        Text { text: popupNote.text ?? ""; style: "body"; font: sans; maxLines: 1000 }
       } else if explainBusy {
-        Text { text: str.explainBusy; style: compact ? "small" : "body"; color: muted; font: sans }
+        Text { text: str.explainBusy; style: "body"; color: muted; font: sans }
       } else if explainFailed {
-        Text { text: str.explainFailed; style: compact ? "small" : "body"; color: accent; font: sans }
+        Text { text: str.explainFailed; style: "body"; color: accent; font: sans }
       } else {
-        Text { text: str.explainNone; style: compact ? "small" : "body"; color: muted; font: sans }
+        Text { text: str.explainNone; style: "body"; color: muted; font: sans }
       }
       Row {
         gap: 8
@@ -346,32 +348,15 @@ esac
                   shownWords = list + [{word: w, added: fmtTime(now, "yyyy-MM-dd"), used: 0}]
                 }
                 run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
-                if explainOn && aiReady {
-                  popupWord = w
-                  if note == null || (note.lang ?? "") != lang() { askWord = w; askTick = askTick + 1 }
+                if explainOn && aiReady && (note == null || (note.lang ?? "") != lang()) {
+                  askWord = w
+                  askTick = askTick + 1
                 }
               }
             }
           }
         }
       }
-    }
-
-    // The explanation of the last added word, over the tile until closed. It is
-    // drawn inside the tile, not as a Popup: a Popup is a window of its own and
-    // would keep floating over the full view too, showing the card twice.
-    Column {
-      visible: popupWord != ""
-      fill: true
-      scroll: true
-      clip: true
-      padding: 10
-      gap: 4
-      background: surface
-      border: 1
-      borderColor: border
-      radius: 12 * corners
-      Explain { w: popupWord; compact: true }
     }
   }
 
@@ -455,7 +440,7 @@ esac
           Row {
             gap: 8
             align: center
-            onTap: { if aiReady { explainOn = !explainOn } }
+            onTap: { if aiReady { explainOn = !explainOn; if !explainOn { popupWord = "" } } }
             Text { text: str.explainSetting; weight: 1 }
             if aiReady {
               Text {
@@ -543,7 +528,7 @@ esac
                   weight: 1
                   maxLines: 1
                   onTap: {
-                    if get(notesMap, w.word, null) != null || explainOn { popupWord = w.word }
+                    if explainOn { popupWord = w.word }
                   }
                 }
                 if (w.used ?? 0) > 0 {
@@ -582,9 +567,10 @@ esac
         }
       }
 
-      // The explanation, centered over the screen until closed.
+      // The explanation, centered over the screen until closed — only while the
+      // switch is on, so turning explanations off hides it too.
       Box {
-        visible: popupWord != ""
+        visible: popupWord != "" && explainOn
         fill: true
         align: center
         background: alpha(background, 0.6)
