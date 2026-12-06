@@ -107,7 +107,7 @@ change the moment you tap. It stays out of `words.json`, which remains the plain
   another default agent shows a failed explanation with a retry button. For OpenCode it uses the model chosen
   in OpenCode's own config, the same one the model widget sets.
 - **A lexicon rule in the AI's global instructions**. The widget checks the usual files and stays inactive
-  until it finds the rule; the setup screen offers to add it.
+  until it finds the rule; the setup screen shows the rule so you can copy it in.
 
 ## The skill
 
@@ -135,7 +135,8 @@ cp widget.owl ~/.config/omalauncher/widgets/lexicon.owl
 
 The tile appears on home within a second; drag it where you like. Then install the
 [skill](#the-skill) and add the rule below to the AI's **global instructions** (see
-[the snippet](#the-rule)). The widget's setup can do it for the common files; otherwise paste it yourself.
+[the snippet](#the-rule)). The widget's setup screen shows the rule and copies it to the clipboard, or opens
+the file for you to paste it into.
 
 On the phone you can also check the widget the way the launcher sees it:
 
@@ -159,7 +160,7 @@ usual global instruction files of agents in Linux:
 If none of them mentions it, the tile says **setup needed** and the widget stays inactive: no word field, no
 microphone, no list. Tap the tile to open the setup:
 
-- **add the rule** appends the snippet to the first of those files that exists (or creates `~/AGENTS.md`);
+- **copy the rule** copies the snippet to the clipboard, so you can paste it into one of those files yourself;
 - **open the rules** opens that file in the editor (`omarchy-edit`) if you'd rather write your own;
 - **not now** closes it and leaves the widget off.
 
@@ -234,9 +235,9 @@ See the [skill repository](https://github.com/Yoshkin-Code/lexicon) for the exac
   and the widget shows the default 2%.
 - Editing calls the helper's `rename`: one word is replaced in place, a duplicate target changes nothing, and
   the old note is dropped so the next explanation matches the new spelling.
-- The widget is active when any of the global instruction files above contains `lexicon`. **add the rule**
-  runs `grep -qi lexicon … || printf … >> …`, so it's a no-op once the rule is there; the same file watcher
-  turns the widget on without a restart.
+- The widget is active when any of the global instruction files above contains `lexicon`. **copy the rule**
+  puts the snippet on the clipboard and the file watcher turns the widget on as soon as you paste it in, with
+  no restart. The widget never writes into those files itself.
 - One self-contained `.owl` file: copy it, and the launcher does the rest. The skill lives in its own
   [repository](https://github.com/Yoshkin-Code/lexicon): one Markdown file and one JSON path; nothing to build.
 
