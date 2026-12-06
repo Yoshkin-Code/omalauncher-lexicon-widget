@@ -6,8 +6,8 @@ widget "lexicon" {
 
   meta {
     owl: 16
-    description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, and to remove words older than 30 days."
-    version: "1.11"
+    description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, to set how often the assistant uses the words, and to remove words older than 30 days."
+    version: "1.12"
     license: "MIT"
     category: "education"
   }
@@ -45,6 +45,8 @@ widget "lexicon" {
       explainNone: "no explanation yet"
       explainAsk: "explain"
       explainAgain: "try again"
+      rateSetting: "how often words appear"
+      rateHint: "The share of the assistant's replies that carry a saved word; 2% by default. The slash command always uses them."
       close: "close"
       editTitle: "rename word"
       save: "save"
@@ -79,6 +81,8 @@ widget "lexicon" {
       explainNone: "объяснения пока нет"
       explainAsk: "объяснить"
       explainAgain: "повторить"
+      rateSetting: "как часто слова появляются"
+      rateHint: "Доля ответов ассистента, в которых появляется сохранённое слово; по умолчанию 2%. Команда слэш лексикон использует их всегда."
       close: "закрыть"
       editTitle: "переименовать слово"
       save: "сохранить"
@@ -95,6 +99,7 @@ widget "lexicon" {
   source words = file("~/.lexicon/words.json") json
   source notes = file("~/.lexicon/notes.json") json
   source explainStatus = file("~/.lexicon/status.json") json
+  source config = file("~/.lexicon/config.json") json
   source now = clock every 1m
   source said = android.speech
   source ag = android.agents
@@ -122,6 +127,7 @@ dir="$HOME/.lexicon"
 file="$dir/words.json"
 notes="$dir/notes.json"
 status="$dir/status.json"
+config="$dir/config.json"
 mkdir -p "$dir"
 [ -f "$file" ] || printf "[]\n" > "$file"
 [ -f "$notes" ] || printf "{}\n" > "$notes"
@@ -150,6 +156,12 @@ case "$1" in
   remove-old)
     jq --arg c "$2" "map(select(.added >= \$c))" "$file" > "$file.tmp"
     mv "$file.tmp" "$file"
+    ;;
+  rate)
+    r="$2"
+    [ -f "$config" ] || printf '{"rate": 2}\n' > "$config"
+    jq --argjson r "$r" "{rate: \$r}" "$config" > "$config.tmp"
+    mv "$config.tmp" "$config"
     ;;
   explain)
     w="$2"
@@ -195,6 +207,11 @@ esac
   state shownWords = null
   on words { shownWords = value }
 
+  // The rate is kept beside the words so the skill reads the same number; a tap
+  // shows the new value at once, before the file source catches up.
+  state shownConfig = null
+  on config { shownConfig = value }
+
   let day = 24 * 60 * 60
   let list = shownWords != null ? shownWords : (words == null || words == "") ? [] : words
   let old = list.filter(w => (parseTime(w.added) ?? now) < now - 30 * day)
@@ -203,6 +220,9 @@ esac
   let last = byNew[0]
   let notesMap = (notes == null || notes == "") ? {} : notes
   let statusMap = (explainStatus == null || explainStatus == "") ? {} : explainStatus
+  let cfg = shownConfig ?? config
+  let cfgMap = (cfg == null || cfg == "") ? {} : cfg
+  let rate = clamp(int(num(get(cfgMap, "rate", 2)) ?? 2), 1, 100)
 
   // The AI is the launcher's default coding agent; without one the new feature
   // stays off. The switch is off by default because each explanation is a request.
@@ -462,6 +482,44 @@ esac
             style: small
             color: muted
           }
+
+          // How often the assistant uses a saved word in its own replies. The
+          // skill reads the same config.json, so a change here applies at once.
+          Row {
+            gap: 6
+            align: center
+            Text { text: str.rateSetting; weight: 1 }
+            Text {
+              text: "−"
+              fontSize: 22
+              color: rate <= 1 ? muted : foreground
+              padding: [12, 2]
+              repeats: true
+              onPress: {
+                if rate > 1 {
+                  let n = rate - 1
+                  shownConfig = merge(cfgMap, {rate: n})
+                  run("bash -c ${sh(lexicon)} lexicon rate ${n}")
+                }
+              }
+            }
+            Text { text: "${rate}%"; style: title; color: accent; maxLines: 1 }
+            Text {
+              text: "+"
+              fontSize: 22
+              color: rate >= 100 ? muted : foreground
+              padding: [12, 2]
+              repeats: true
+              onPress: {
+                if rate < 100 {
+                  let n = rate + 1
+                  shownConfig = merge(cfgMap, {rate: n})
+                  run("bash -c ${sh(lexicon)} lexicon rate ${n}")
+                }
+              }
+            }
+          }
+          Text { text: str.rateHint; style: small; color: muted }
 
           if editWord != "" {
             Column {
