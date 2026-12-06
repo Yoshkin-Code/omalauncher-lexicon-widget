@@ -168,8 +168,12 @@ settings (the prompt bar's agent menu), then the switch becomes available.
 ## Lexicon
 
 Use the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json:
-when you write text to the user, weave them in naturally where they fit, use each exactly as saved, and
-bump its used count when it is used.
+weave them into text you write to the user where they fit naturally, use each exactly as saved, and
+rotate among them.
+
+Strict, every reply: before you send, check the text for saved words, and for each one that appears —
+used, quoted or in a grammatical form — raise its used count by 1 in the file and save it. A reply that
+names a saved word without bumping its count is a bug.
 ```
 
 On Windows, write `%USERPROFILE%\.lexicon\words.json` instead of the `~` path.
