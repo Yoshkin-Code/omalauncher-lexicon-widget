@@ -180,8 +180,8 @@ On Windows, write `%USERPROFILE%\.lexicon\words.json` instead of the `~` path.
 
 ## Use
 
-- **Tile**: the field says "new word". Type and press Enter; the microphone starts and stops dictation and
-  adds what it heard.
+- **Tile**: the field says "new word". Type and press Enter; the microphone turns white while it listens,
+  and another tap stops the dictation and adds what it heard.
 - **Explanations**: open the tile and turn on **explain new words** (off by default). The next word you add
   opens a popup with its explanation in the phone's language; close it with ✕ or **close**. While the agent
   is thinking the popup says so; if it can't answer, **try again** asks once more.

@@ -7,7 +7,7 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, to set how often the assistant uses the words, and to remove words older than 30 days."
-    version: "1.13"
+    version: "1.14"
     license: "MIT"
     category: "education"
   }
@@ -379,7 +379,7 @@ esac
               }
             }
           }
-          Image { src: micIcon; size: 22; tint: said.listening ? red : foreground; label: str.voice; onTap: speech("toggle") }
+          Image { src: micIcon; size: 22; tint: said.listening ? foreground : muted; label: str.voice; onTap: speech("toggle") }
         }
       }
     }
@@ -449,7 +449,7 @@ esac
                 }
               }
             }
-            Image { src: micIcon; size: 22; tint: said.listening ? red : foreground; label: str.voice; onTap: speech("toggle") }
+            Image { src: micIcon; size: 22; tint: said.listening ? foreground : muted; label: str.voice; onTap: speech("toggle") }
           }
 
           // Dictation is Android's own speech recognition, in the phone's language:
