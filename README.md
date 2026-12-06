@@ -13,7 +13,10 @@ Windows, needing only the JSON file.
 
 | the tile | the full view |
 |---|---|
-| ![The 2×2 tile on home, with a word and the new-word field](screenshots/tile.jpg) | ![The full view: the word list, an explanation in a popup and the explain switch](screenshots/view.jpg) |
+| ![The 2×2 tile on home, with a word and the new-word field](preview.png) | ![The full view: the word list, the explain switch and how often words appear](screenshots/view.png) |
+
+`preview.png` is the picture for the widget store; `owl-check` draws it, and it uses a few example
+words in English rather than anyone's own list.
 
 ## Features
 

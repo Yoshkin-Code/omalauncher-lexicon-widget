@@ -6,10 +6,10 @@ widget "lexicon" {
 
   meta {
     owl: 16
-    description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, to set how often the assistant uses the words, and to remove words older than 30 days."
-    version: "1.14"
+    description: "Words you're learning: add them by typing or dictating on the tile, see how often your AI assistant uses them, and open it for the full list, explanations and editing."
+    version: "1.15"
     license: "MIT"
-    category: "education"
+    category: "productivity"
   }
 
   // Material Design Icons' microphone, the same one as the key bar's dictation key.
@@ -120,6 +120,8 @@ widget "lexicon" {
 
   // The helper the widget runs: jq and coreutils only, on paths from $HOME.
   // "explain" detaches a small runner so a slow answer isn't cut off after 30 s.
+  // It runs as `bash -c` with its script declared right here; every value it takes
+  // goes in as ${sh(value)} or ${int(n)}, so no file or answer can turn into code.
   let lexicon = """
 #!/bin/sh
 set -eu
@@ -404,7 +406,7 @@ esac
           Button {
             text: str.setupAdd
             color: accent
-            onTap: run("grep -qi lexicon ${rulesPath} || printf '\n## Lexicon\n\nUse the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json: weave them into text you write to the user where they fit naturally, use each exactly as saved, and rotate among them.\n\nStrict, every reply: before you send, check the text for saved words, and for each one that appears - used, quoted or in a grammatical form - raise its used count by 1 in the file and save it. A reply that names a saved word without bumping its count is a bug.\n' >> ${rulesPath}")
+            onTap: run("grep -qi lexicon ${sh(rulesPath)} || printf '\n## Lexicon\n\nUse the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json: weave them into text you write to the user where they fit naturally, use each exactly as saved, and rotate among them.\n\nStrict, every reply: before you send, check the text for saved words, and for each one that appears - used, quoted or in a grammatical form - raise its used count by 1 in the file and save it. A reply that names a saved word without bumping its count is a bug.\n' >> ${sh(rulesPath)}")
           }
           Button {
             text: str.setupSkill
@@ -414,7 +416,7 @@ esac
           Button {
             text: str.setupOpen
             color: muted
-            onTap: run("omarchy-edit ${rulesPath}")
+            onTap: run("omarchy-edit ${sh(rulesPath)}")
           }
           Button {
             text: str.setupLater
@@ -499,7 +501,7 @@ esac
                 if rate > 1 {
                   let n = rate - 1
                   shownConfig = merge(cfgMap, {rate: n})
-                  run("bash -c ${sh(lexicon)} lexicon rate ${n}")
+                  run("bash -c ${sh(lexicon)} lexicon rate ${int(n)}")
                 }
               }
             }
@@ -514,7 +516,7 @@ esac
                 if rate < 100 {
                   let n = rate + 1
                   shownConfig = merge(cfgMap, {rate: n})
-                  run("bash -c ${sh(lexicon)} lexicon rate ${n}")
+                  run("bash -c ${sh(lexicon)} lexicon rate ${int(n)}")
                 }
               }
             }
