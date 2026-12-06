@@ -7,7 +7,7 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, and to remove words older than 30 days."
-    version: "1.8"
+    version: "1.9"
     license: "MIT"
     category: "education"
   }
@@ -266,24 +266,25 @@ esac
     }
   }
 
-  // The explanation card, shared by the tile's popup and the full view's.
-  component Explain(w) {
+  // The explanation card, shared by the tile and the full view. The tile's is
+  // smaller, so a long note still fits there.
+  component Explain(w, compact = false) {
     Column {
-      gap: 8
+      gap: compact ? 4 : 8
       Row {
         gap: 8
         align: center
-        Text { text: w; style: title; weight: 1; maxLines: 1; font: sans }
-        Text { text: "✕"; color: muted; fontSize: 20; onTap: popupWord = "" }
+        Text { text: w; style: compact ? "small" : "title"; weight: 1; maxLines: 1; font: sans }
+        Text { text: "✕"; color: muted; fontSize: compact ? 18 : 20; onTap: popupWord = "" }
       }
       if popupNote != null {
-        Text { text: popupNote.text ?? ""; style: body; font: sans }
+        Text { text: popupNote.text ?? ""; style: compact ? "small" : "body"; font: sans; maxLines: compact ? 8 : 1000 }
       } else if explainBusy {
-        Text { text: str.explainBusy; style: body; color: muted; font: sans }
+        Text { text: str.explainBusy; style: compact ? "small" : "body"; color: muted; font: sans }
       } else if explainFailed {
-        Text { text: str.explainFailed; style: body; color: accent; font: sans }
+        Text { text: str.explainFailed; style: compact ? "small" : "body"; color: accent; font: sans }
       } else {
-        Text { text: str.explainNone; style: body; color: muted; font: sans }
+        Text { text: str.explainNone; style: compact ? "small" : "body"; color: muted; font: sans }
       }
       Row {
         gap: 8
@@ -301,118 +302,40 @@ esac
 
   onTap: screen()
 
-  Column {
-    gap: 2
+  Box {
     fill: true
-    if !ready {
-      Row {
-        align: center
-        Text { text: str.title; style: muted; weight: 1; maxLines: 1 }
-        Text { text: "!"; style: title; color: accent; maxLines: 1 }
-      }
-      Text { text: str.setupTile; style: body; color: accent; maxLines: 2 }
-      Spacer { weight: 1 }
-      Text { text: str.setupTap; style: small; color: muted; maxLines: 2 }
-    } else {
-      Row {
-        align: center
-        Text { text: str.title; style: muted; weight: 1; maxLines: 1 }
-        Text { text: len(list) == 0 ? "—" : "${len(list)}"; style: title; color: len(old) > 0 ? accent : foreground; maxLines: 1 }
-      }
-      Row {
-        align: center
-        Text { text: last == null ? str.empty : last.word; style: body; weight: 1; maxLines: 1 }
-        if last != null && (last.used ?? 0) > 0 {
-          Text { text: "×${last.used ?? 0}"; style: small; color: muted; maxLines: 1 }
+    Column {
+      gap: 2
+      fill: true
+      if !ready {
+        Row {
+          align: center
+          Text { text: str.title; style: muted; weight: 1; maxLines: 1 }
+          Text { text: "!"; style: title; color: accent; maxLines: 1 }
         }
-      }
-      Spacer { weight: 1 }
-      Row {
-        gap: 6
-        align: center
-        Text { text: said.listening ? "⏹" : "🎤"; fontSize: 22; onTap: speech("toggle") }
-        Input {
-          placeholder: str.placeholderTile
-          clear: true
-          weight: 1
-          onSubmit: {
-            let w = trim(value)
-            if w != "" {
-              let note = get(notesMap, w, null)
-              if !any(list, x => x.word == w) {
-                shownWords = list + [{word: w, added: fmtTime(now, "yyyy-MM-dd"), used: 0}]
-              }
-              run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
-              if explainOn && aiReady {
-                popupWord = w
-                if note == null || (note.lang ?? "") != lang() { askWord = w; askTick = askTick + 1 }
-              }
-            }
+        Text { text: str.setupTile; style: body; color: accent; maxLines: 2 }
+        Spacer { weight: 1 }
+        Text { text: str.setupTap; style: small; color: muted; maxLines: 2 }
+      } else {
+        Row {
+          align: center
+          Text { text: str.title; style: muted; weight: 1; maxLines: 1 }
+          Text { text: len(list) == 0 ? "—" : "${len(list)}"; style: title; color: len(old) > 0 ? accent : foreground; maxLines: 1 }
+        }
+        Row {
+          align: center
+          Text { text: last == null ? str.empty : last.word; style: body; weight: 1; maxLines: 1 }
+          if last != null && (last.used ?? 0) > 0 {
+            Text { text: "×${last.used ?? 0}"; style: small; color: muted; maxLines: 1 }
           }
         }
-      }
-    }
-
-    // The explanation of the last added word, over the tile until closed.
-    Popup {
-      visible: popupWord != ""
-      position: above
-      onDismiss: popupWord = ""
-      width: 320
-      padding: 14
-      background: surface
-      border: 1
-      borderColor: border
-      radius: 12 * corners
-      Explain { w: popupWord }
-    }
-  }
-
-  screen {
-    title: str.title
-
-    if !ready {
-      Column {
-        padding: 16
-        gap: 10
-
-        Text { text: str.setupTitle; style: title }
-        Text { text: str.setupText; style: body }
-        Text { text: str.setupMissing; style: small; color: muted }
-        Text { text: rulesPath; style: small; font: mono; color: muted }
-
-        Button {
-          text: str.setupAdd
-          color: accent
-          onTap: run("grep -qi lexicon ${rulesPath} || printf '\n## Lexicon\n\nUse the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json: when you write text to the user, weave them in naturally where they fit, use each exactly as saved, and bump its used count when it is used.\n' >> ${rulesPath}")
-        }
-        Button {
-          text: str.setupSkill
-          color: muted
-          onTap: url("https://github.com/Yoshkin-Code/lexicon")
-        }
-        Button {
-          text: str.setupOpen
-          color: muted
-          onTap: run("omarchy-edit ${rulesPath}")
-        }
-        Button {
-          text: str.setupLater
-          color: muted
-          onTap: close()
-        }
-      }
-    } else {
-      Column {
-        padding: 16
-        gap: 10
-
+        Spacer { weight: 1 }
         Row {
-          gap: 8
+          gap: 6
           align: center
           Text { text: said.listening ? "⏹" : "🎤"; fontSize: 22; onTap: speech("toggle") }
           Input {
-            placeholder: str.placeholderScreen
+            placeholder: str.placeholderTile
             clear: true
             weight: 1
             onSubmit: {
@@ -430,156 +353,251 @@ esac
               }
             }
           }
-          Popup {
-            visible: popupWord != ""
-            position: below
-            onDismiss: popupWord = ""
-            width: 340
-            padding: 14
-            background: surface
-            border: 1
-            borderColor: border
-            radius: 12 * corners
-            Explain { w: popupWord }
-          }
         }
+      }
+    }
 
-        // Dictation is Android's own speech recognition, in the phone's language:
-        // it can't hear a word in another language, so that one is typed.
-        Text {
-          text: str.note
-          style: small
-          color: muted
-        }
+    // The explanation of the last added word, over the tile until closed. It is
+    // drawn inside the tile, not as a Popup: a Popup is a window of its own and
+    // would keep floating over the full view too, showing the card twice.
+    Column {
+      visible: popupWord != ""
+      fill: true
+      scroll: true
+      clip: true
+      padding: 10
+      gap: 4
+      background: surface
+      border: 1
+      borderColor: border
+      radius: 12 * corners
+      Explain { w: popupWord; compact: true }
+    }
+  }
 
-        // The switch for the new feature, off by default. It only works with an
-        // installed agent, so without one the box stays empty and unmarked.
-        Row {
-          gap: 8
-          align: center
-          onTap: { if aiReady { explainOn = !explainOn } }
-          Text { text: str.explainSetting; weight: 1 }
-          if aiReady {
-            Text {
-              text: explainOn ? "☑" : "☐"
-              fontSize: 22
-              color: explainOn ? accent : muted
-            }
-          } else {
-            Text { text: "☐"; fontSize: 22; color: muted }
-          }
-        }
-        Text {
-          text: aiReady ? str.explainHint : str.explainUnavailable
-          style: small
-          color: muted
-        }
+  screen {
+    title: str.title
 
-        if editWord != "" {
-          Column {
-            gap: 6
-            padding: [0, 4]
+    Box {
+      fill: true
 
-            Text { text: str.editTitle; style: label; color: muted }
-            Row {
-              gap: 8
-              align: center
-              Input {
-                text: editText
-                weight: 1
-                focus: true
-                onChange: editText = value
-                onSubmit: editSaveTick = editSaveTick + 1
-              }
-              Button {
-                text: str.save
-                color: editDup ? muted : accent
-                onTap: editSaveTick = editSaveTick + 1
-              }
-              Button {
-                text: str.cancel
-                color: muted
-                onTap: {
-                  editWord = ""
-                  editText = ""
-                }
-              }
-            }
-            if editDup {
-              Text { text: str.already; style: small; color: accent }
-            }
-          }
-        }
-
-        if len(old) > 0 {
-          Button {
-            text: str.removeOld(len(old))
-            color: muted
-            onTap: {
-              let cut = fmtTime(now - 30 * day, "yyyy-MM-dd")
-              shownWords = list.filter(w => w.added >= cut)
-              run("bash -c ${sh(lexicon)} lexicon remove-old ${sh(cut)}")
-            }
-          }
-        }
-
-        Text { text: str.allWords; style: label; color: muted; maxLines: 1 }
-
-        if len(byNew) == 0 {
-          Text { text: str.emptyList; style: small; color: muted }
-        }
-
+      if !ready {
         Column {
-          lazy: true
-          weight: 1
-          gap: 2
-          for w, i in byNew key w.word {
-            let t = parseTime(w.added)
-            let isOld = t != null && t < now - 30 * day
-            Row {
-              padding: [12, 9]
-              radius: 8 * corners
-              background: alpha(foreground, 0.06)
-              Text {
-                text: w.word
-                weight: 1
-                maxLines: 1
-                onTap: {
-                  if get(notesMap, w.word, null) != null || explainOn { popupWord = w.word }
+          padding: 16
+          gap: 10
+
+          Text { text: str.setupTitle; style: title }
+          Text { text: str.setupText; style: body }
+          Text { text: str.setupMissing; style: small; color: muted }
+          Text { text: rulesPath; style: small; font: mono; color: muted }
+
+          Button {
+            text: str.setupAdd
+            color: accent
+            onTap: run("grep -qi lexicon ${rulesPath} || printf '\n## Lexicon\n\nUse the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json: when you write text to the user, weave them in naturally where they fit, use each exactly as saved, and bump its used count when it is used.\n' >> ${rulesPath}")
+          }
+          Button {
+            text: str.setupSkill
+            color: muted
+            onTap: url("https://github.com/Yoshkin-Code/lexicon")
+          }
+          Button {
+            text: str.setupOpen
+            color: muted
+            onTap: run("omarchy-edit ${rulesPath}")
+          }
+          Button {
+            text: str.setupLater
+            color: muted
+            onTap: close()
+          }
+        }
+      } else {
+        Column {
+          padding: 16
+          gap: 10
+
+          Row {
+            gap: 8
+            align: center
+            Text { text: said.listening ? "⏹" : "🎤"; fontSize: 22; onTap: speech("toggle") }
+            Input {
+              placeholder: str.placeholderScreen
+              clear: true
+              weight: 1
+              onSubmit: {
+                let w = trim(value)
+                if w != "" {
+                  let note = get(notesMap, w, null)
+                  if !any(list, x => x.word == w) {
+                    shownWords = list + [{word: w, added: fmtTime(now, "yyyy-MM-dd"), used: 0}]
+                  }
+                  run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
+                  if explainOn && aiReady {
+                    popupWord = w
+                    if note == null || (note.lang ?? "") != lang() { askWord = w; askTick = askTick + 1 }
+                  }
                 }
               }
-              if (w.used ?? 0) > 0 {
-                Text { text: "×${w.used ?? 0}"; style: small; color: muted; maxLines: 1 }
-              }
-              if isOld {
-                Text { text: str.old; style: small; color: accent; maxLines: 1 }
-              }
-              Text { text: w.added; style: small; color: muted; maxLines: 1 }
+            }
+          }
+
+          // Dictation is Android's own speech recognition, in the phone's language:
+          // it can't hear a word in another language, so that one is typed.
+          Text {
+            text: str.note
+            style: small
+            color: muted
+          }
+
+          // The switch for the new feature, off by default. It only works with an
+          // installed agent, so without one the box stays empty and unmarked.
+          Row {
+            gap: 8
+            align: center
+            onTap: { if aiReady { explainOn = !explainOn } }
+            Text { text: str.explainSetting; weight: 1 }
+            if aiReady {
               Text {
-                text: "✎"
-                color: muted
-                padding: [6, 0]
-                onTap: {
-                  editWord = w.word
-                  editText = w.word
+                text: explainOn ? "☑" : "☐"
+                fontSize: 22
+                color: explainOn ? accent : muted
+              }
+            } else {
+              Text { text: "☐"; fontSize: 22; color: muted }
+            }
+          }
+          Text {
+            text: aiReady ? str.explainHint : str.explainUnavailable
+            style: small
+            color: muted
+          }
+
+          if editWord != "" {
+            Column {
+              gap: 6
+              padding: [0, 4]
+
+              Text { text: str.editTitle; style: label; color: muted }
+              Row {
+                gap: 8
+                align: center
+                Input {
+                  text: editText
+                  weight: 1
+                  focus: true
+                  onChange: editText = value
+                  onSubmit: editSaveTick = editSaveTick + 1
                 }
-              }
-              Text {
-                text: "✕"
-                color: muted
-                padding: [4, 0]
-                onTap: {
-                  if popupWord == w.word { popupWord = "" }
-                  if editWord == w.word {
+                Button {
+                  text: str.save
+                  color: editDup ? muted : accent
+                  onTap: editSaveTick = editSaveTick + 1
+                }
+                Button {
+                  text: str.cancel
+                  color: muted
+                  onTap: {
                     editWord = ""
                     editText = ""
                   }
-                  shownWords = list.filter(x => x.word != w.word)
-                  run("bash -c ${sh(lexicon)} lexicon remove ${sh(w.word)}")
+                }
+              }
+              if editDup {
+                Text { text: str.already; style: small; color: accent }
+              }
+            }
+          }
+
+          if len(old) > 0 {
+            Button {
+              text: str.removeOld(len(old))
+              color: muted
+              onTap: {
+                let cut = fmtTime(now - 30 * day, "yyyy-MM-dd")
+                shownWords = list.filter(w => w.added >= cut)
+                run("bash -c ${sh(lexicon)} lexicon remove-old ${sh(cut)}")
+              }
+            }
+          }
+
+          Text { text: str.allWords; style: label; color: muted; maxLines: 1 }
+
+          if len(byNew) == 0 {
+            Text { text: str.emptyList; style: small; color: muted }
+          }
+
+          Column {
+            lazy: true
+            weight: 1
+            gap: 2
+            for w, i in byNew key w.word {
+              let t = parseTime(w.added)
+              let isOld = t != null && t < now - 30 * day
+              Row {
+                padding: [12, 9]
+                radius: 8 * corners
+                background: alpha(foreground, 0.06)
+                Text {
+                  text: w.word
+                  weight: 1
+                  maxLines: 1
+                  onTap: {
+                    if get(notesMap, w.word, null) != null || explainOn { popupWord = w.word }
+                  }
+                }
+                if (w.used ?? 0) > 0 {
+                  Text { text: "×${w.used ?? 0}"; style: small; color: muted; maxLines: 1 }
+                }
+                if isOld {
+                  Text { text: str.old; style: small; color: accent; maxLines: 1 }
+                }
+                Text { text: w.added; style: small; color: muted; maxLines: 1 }
+                Text {
+                  text: "✎"
+                  color: muted
+                  padding: [6, 0]
+                  onTap: {
+                    editWord = w.word
+                    editText = w.word
+                  }
+                }
+                Text {
+                  text: "✕"
+                  color: muted
+                  padding: [4, 0]
+                  onTap: {
+                    if popupWord == w.word { popupWord = "" }
+                    if editWord == w.word {
+                      editWord = ""
+                      editText = ""
+                    }
+                    shownWords = list.filter(x => x.word != w.word)
+                    run("bash -c ${sh(lexicon)} lexicon remove ${sh(w.word)}")
+                  }
                 }
               }
             }
           }
+        }
+      }
+
+      // The explanation, centered over the screen until closed.
+      Box {
+        visible: popupWord != ""
+        fill: true
+        align: center
+        background: alpha(background, 0.6)
+        onTap: popupWord = ""
+        Column {
+          width: 340
+          padding: 14
+          gap: 8
+          background: surface
+          border: 1
+          borderColor: border
+          radius: 12 * corners
+          Explain { w: popupWord }
         }
       }
     }
