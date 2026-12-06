@@ -7,7 +7,7 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, and to remove words older than 30 days."
-    version: "1.7"
+    version: "1.8"
     license: "MIT"
     category: "education"
   }
@@ -184,10 +184,17 @@ RUN
 esac
 """
 
+  // The list the tile and screen draw. A tap changes it at once, before the jq
+  // helper and the file source catch up, so a word appears, is renamed or goes
+  // right away rather than a second later.
+  state shownWords = null
+  on words { shownWords = value }
+
   let day = 24 * 60 * 60
-  let list = (words == null || words == "") ? [] : words
+  let list = shownWords != null ? shownWords : (words == null || words == "") ? [] : words
   let old = list.filter(w => (parseTime(w.added) ?? now) < now - 30 * day)
-  let byNew = list.sortBy(w => -(parseTime(w.added) ?? 0))
+  // Newest first; within one day, the one added last, so the tile shows it.
+  let byNew = list.reverse().sortBy(w => -(parseTime(w.added) ?? 0))
   let last = byNew[0]
   let notesMap = (notes == null || notes == "") ? {} : notes
   let statusMap = (explainStatus == null || explainStatus == "") ? {} : explainStatus
@@ -232,6 +239,7 @@ esac
         editWord = ""
         editText = ""
       } else if !any(list, w => w.word == n) {
+        shownWords = list.map(w => w.word == editWord ? merge(w, {word: n}) : w)
         run("bash -c ${sh(lexicon)} lexicon rename ${sh(editWord)} ${sh(n)}")
         if popupWord == editWord { popupWord = "" }
         editWord = ""
@@ -246,6 +254,9 @@ esac
       let w = trim(value)
       if w != "" {
         let note = get(notesMap, w, null)
+        if !any(list, x => x.word == w) {
+          shownWords = list + [{word: w, added: fmtTime(now, "yyyy-MM-dd"), used: 0}]
+        }
         run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
         if explainOn && aiReady {
           popupWord = w
@@ -328,6 +339,9 @@ esac
             let w = trim(value)
             if w != "" {
               let note = get(notesMap, w, null)
+              if !any(list, x => x.word == w) {
+                shownWords = list + [{word: w, added: fmtTime(now, "yyyy-MM-dd"), used: 0}]
+              }
               run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
               if explainOn && aiReady {
                 popupWord = w
@@ -405,6 +419,9 @@ esac
               let w = trim(value)
               if w != "" {
                 let note = get(notesMap, w, null)
+                if !any(list, x => x.word == w) {
+                  shownWords = list + [{word: w, added: fmtTime(now, "yyyy-MM-dd"), used: 0}]
+                }
                 run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
                 if explainOn && aiReady {
                   popupWord = w
@@ -498,7 +515,11 @@ esac
           Button {
             text: str.removeOld(len(old))
             color: muted
-            onTap: run("bash -c ${sh(lexicon)} lexicon remove-old ${sh(fmtTime(now - 30 * day, "yyyy-MM-dd"))}")
+            onTap: {
+              let cut = fmtTime(now - 30 * day, "yyyy-MM-dd")
+              shownWords = list.filter(w => w.added >= cut)
+              run("bash -c ${sh(lexicon)} lexicon remove-old ${sh(cut)}")
+            }
           }
         }
 
@@ -553,6 +574,7 @@ esac
                     editWord = ""
                     editText = ""
                   }
+                  shownWords = list.filter(x => x.word != w.word)
                   run("bash -c ${sh(lexicon)} lexicon remove ${sh(w.word)}")
                 }
               }
