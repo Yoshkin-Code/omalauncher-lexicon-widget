@@ -7,7 +7,7 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Words you're learning: add them by typing or dictating on the tile, see how often your AI assistant uses them, and open it for the full list, explanations and editing."
-    version: "1.15"
+    version: "1.16"
     license: "MIT"
     category: "productivity"
   }
@@ -31,9 +31,9 @@ widget "lexicon" {
       setupTile: "setup needed"
       setupTap: "tap to set up"
       setupTitle: "one thing first"
-      setupText: "The widget works together with the lexicon skill: the assistant uses your words and counts every use. Add the strict rule to the AI's global rules — without it the counters never move and the widget stays off."
+      setupText: "The widget works together with the lexicon skill: the assistant uses your words and counts every use. Copy the rule below into the AI's global rules yourself — without it the counters never move and the widget stays off."
       setupMissing: "No lexicon rule in"
-      setupAdd: "add the rule"
+      setupCopy: "copy the rule"
       setupSkill: "open the skill"
       setupOpen: "open the rules"
       setupLater: "not now"
@@ -67,9 +67,9 @@ widget "lexicon" {
       setupTile: "нужна настройка"
       setupTap: "нажмите, чтобы включить"
       setupTitle: "сначала одно условие"
-      setupText: "Виджет работает вместе со скиллом lexicon: ассистент использует ваши слова и считает каждое использование. Добавьте строгое правило в глобальные правила ИИ — без него счётчики не растут, и виджет остаётся выключенным."
+      setupText: "Виджет работает вместе со скиллом lexicon: ассистент использует ваши слова и считает каждое использование. Скопируйте правило ниже в глобальные правила ИИ сами — без него счётчики не растут, и виджет остаётся выключенным."
       setupMissing: "В правилах нет упоминания lexicon:"
-      setupAdd: "добавить правило"
+      setupCopy: "скопировать правило"
       setupSkill: "открыть скилл"
       setupOpen: "открыть правила"
       setupLater: "не сейчас"
@@ -115,8 +115,17 @@ widget "lexicon" {
 
   let ready = contains(lower(rulesOpencode ?? ""), "lexicon") || contains(lower(rulesClaude ?? ""), "lexicon") || contains(lower(rulesCodex ?? ""), "lexicon") || contains(lower(rulesGemini ?? ""), "lexicon") || contains(lower(rulesAgents ?? ""), "lexicon")
 
-  // "add the rule" writes to the first of those that exists; with none, it makes ~/AGENTS.md.
+  // "open the rules" edits the first of those that exists; with none, it makes ~/AGENTS.md.
   let rulesPath = rulesOpencode != "" ? "~/.config/opencode/AGENTS.md" : rulesClaude != "" ? "~/.claude/CLAUDE.md" : rulesCodex != "" ? "~/.codex/AGENTS.md" : rulesGemini != "" ? "~/.gemini/GEMINI.md" : "~/AGENTS.md"
+
+  // The rule the assistant needs. The widget shows it and copies it; it never
+  // writes into the agents' global rule files itself, so it can't change how
+  // every agent behaves without the user asking.
+  let ruleText = """## Lexicon
+
+Use the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json: weave them into text you write to the user where they fit naturally, use each exactly as saved, and rotate among them.
+
+Strict, every reply: before you send, check the text for saved words, and for each one that appears — used, quoted or in a grammatical form — raise its used count by 1 in the file and save it. A reply that names a saved word without bumping its count is a bug."""
 
   // The helper the widget runs: jq and coreutils only, on paths from $HOME.
   // "explain" detaches a small runner so a slow answer isn't cut off after 30 s.
@@ -397,16 +406,26 @@ esac
         Column {
           padding: 16
           gap: 10
+          scroll: true
 
           Text { text: str.setupTitle; style: title }
           Text { text: str.setupText; style: body }
           Text { text: str.setupMissing; style: small; color: muted }
           Text { text: rulesPath; style: small; font: mono; color: muted }
 
+          // The rule, shown so the user can read it and copy it into the file
+          // themselves. The widget never writes into the agents' global rules.
+          Box {
+            padding: 10
+            radius: 8 * corners
+            background: alpha(foreground, 0.06)
+            Text { text: ruleText; style: small; font: mono; maxLines: 1000 }
+          }
+
           Button {
-            text: str.setupAdd
+            text: str.setupCopy
             color: accent
-            onTap: run("grep -qi lexicon ${sh(rulesPath)} || printf '\n## Lexicon\n\nUse the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json: weave them into text you write to the user where they fit naturally, use each exactly as saved, and rotate among them.\n\nStrict, every reply: before you send, check the text for saved words, and for each one that appears - used, quoted or in a grammatical form - raise its used count by 1 in the file and save it. A reply that names a saved word without bumping its count is a bug.\n' >> ${sh(rulesPath)}")
+            onTap: copy(ruleText)
           }
           Button {
             text: str.setupSkill
