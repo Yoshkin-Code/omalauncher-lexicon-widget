@@ -168,16 +168,20 @@ settings (the prompt bar's agent menu), then the switch becomes available.
 ## Lexicon
 
 Use the lexicon skill (https://github.com/Yoshkin-Code/lexicon) for the words in ~/.lexicon/words.json:
-when you write text to the user, weave them in naturally where they fit, use each exactly as saved, and
-bump its used count when it is used.
+weave them into text you write to the user where they fit naturally, use each exactly as saved, and
+rotate among them.
+
+Strict, every reply: before you send, check the text for saved words, and for each one that appears —
+used, quoted or in a grammatical form — raise its used count by 1 in the file and save it. A reply that
+names a saved word without bumping its count is a bug.
 ```
 
 On Windows, write `%USERPROFILE%\.lexicon\words.json` instead of the `~` path.
 
 ## Use
 
-- **Tile**: the field says "new word". Type and press Enter; the microphone starts and stops dictation and
-  adds what it heard.
+- **Tile**: the field says "new word". Type and press Enter; the microphone turns white while it listens,
+  and another tap stops the dictation and adds what it heard.
 - **Explanations**: open the tile and turn on **explain new words** (off by default). The next word you add
   opens a popup with its explanation in the phone's language; close it with ✕ or **close**. While the agent
   is thinking the popup says so; if it can't answer, **try again** asks once more.
