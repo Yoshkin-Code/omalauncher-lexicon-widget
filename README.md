@@ -22,6 +22,8 @@ Windows, needing only the JSON file.
   OpenCode, Claude Code, Codex and Gemini CLI are supported; the agent's own model is used.
 - **The full view** (tap the tile) lists every word newest first with its date and usage count, marks words
   older than 30 days, and removes one with ✕ or all old ones with one button.
+- **How often words appear**, set in the full view: 2% by default, meaning about one reply in fifty uses a
+  saved word. It is written to `config.json`, the same file the skill reads, so a change applies at once.
 - **Edit a word:** tap ✎ on a row, change the spelling and save. A word already in the list is refused. Tapping
   the word itself shows its explanation, if there is one, or offers to ask for one.
 - **In your language**: English and Russian for now; the widget follows the phone's language (OWL 16).
@@ -70,6 +72,16 @@ The widget keeps explanations apart, in `~/.lexicon/notes.json` (on Windows,
 
 `lang` is the language the explanation was written in. If the phone's language changes, the widget asks for
 a fresh one the next time you add that word. Removing or renaming a word drops its note.
+
+The rate is a second small file beside them, `~/.lexicon/config.json`:
+
+```json
+{ "rate": 2 }
+```
+
+It says what share of the assistant's own replies should carry a saved word. The widget's stepper and the
+skill's `/lexicon rate` command write the same number, and the skill reads it fresh; the widget shows a
+change the moment you tap. It stays out of `words.json`, which remains the plain list both sides expect.
 
 ## Requirements
 
@@ -172,6 +184,9 @@ On Windows, write `%USERPROFILE%\.lexicon\words.json` instead of the `~` path.
 - **Full view**: tap the tile. The list is newest first. Tap a word to see its explanation or ask for one;
   tap ✎ to rename it (save with the keyboard's send key or the button); tap ✕ on a row to remove that word,
   or **remove all old** to drop everything older than 30 days. Dates are the day each word was added.
+- **The rate**: in the full view, tap − or + beside **how often words appear** to change it in steps of one
+  percent, from 1 to 100; hold for faster steps. At 2%, about one reply in fifty carries a word. The skill
+  picks it up immediately, so there's nothing else to save.
 - **Dictation speaks the phone's language**, not the widget's: Android recognizes it with the phone's speech
   recognizer. A word in another language is best typed by hand.
 - **Usage counts** (`×3`) come from whatever uses the list. The skill bumps a word's count when it uses the
@@ -201,6 +216,9 @@ See the [skill repository](https://github.com/Yoshkin-Code/lexicon) for the exac
   to `notes.json`; the popup reads it from there and shows *asking…* until it arrives.
 - The runner keeps the word and explanation apart: `notes.json` maps a word to `{text, lang}`. The skill never
   reads it, and `words.json` keeps only `word`, `added` and `used`.
+- `source config = file("~/.lexicon/config.json") json` reads the rate; the helper's `rate` case writes it with
+  `jq` and the stepper shows the new value before the file watcher reports it. A missing file reads as empty,
+  and the widget shows the default 2%.
 - Editing calls the helper's `rename`: one word is replaced in place, a duplicate target changes nothing, and
   the old note is dropped so the next explanation matches the new spelling.
 - The widget is active when any of the global instruction files above contains `lexicon`. **add the rule**
