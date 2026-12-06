@@ -6,8 +6,8 @@ widget "lexicon" {
 
   meta {
     owl: 16
-    description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; open it for the full list, usage counts, and to remove words older than 30 days."
-    version: "1.5"
+    description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, and to remove words older than 30 days."
+    version: "1.6"
     license: "MIT"
     category: "education"
   }
@@ -32,6 +32,19 @@ widget "lexicon" {
       setupAdd: "add the rule"
       setupOpen: "open the rules"
       setupLater: "not now"
+      explainSetting: "explain new words"
+      explainHint: "Off by default. When on, each new word is sent to your AI agent for a short explanation in the phone's language."
+      explainUnavailable: "No AI agent found — the explanation stays off."
+      explainBusy: "asking the assistant…"
+      explainFailed: "Couldn't get an explanation."
+      explainNone: "no explanation yet"
+      explainAsk: "explain"
+      explainAgain: "try again"
+      close: "close"
+      editTitle: "rename word"
+      save: "save"
+      cancel: "cancel"
+      already: "that word is already in the list"
     }
     ru {
       title: "лексикон"
@@ -51,16 +64,33 @@ widget "lexicon" {
       setupAdd: "добавить правило"
       setupOpen: "открыть правила"
       setupLater: "не сейчас"
+      explainSetting: "объяснять новые слова"
+      explainHint: "По умолчанию выключено. Если включить, каждое новое слово отправляется ИИ-ассистенту за коротким объяснением на языке телефона."
+      explainUnavailable: "ИИ-ассистент не найден — объяснение недоступно."
+      explainBusy: "спрашиваю ассистента…"
+      explainFailed: "Не удалось получить объяснение."
+      explainNone: "объяснения пока нет"
+      explainAsk: "объяснить"
+      explainAgain: "повторить"
+      close: "закрыть"
+      editTitle: "переименовать слово"
+      save: "сохранить"
+      cancel: "отмена"
+      already: "такое слово уже есть в списке"
     }
   }
 
   requires { pacman: ["jq"] }
 
   // Words live in the home folder, not in one AI tool's config: the widget and
-  // the skill, on any OS, read and write the same plain JSON.
+  // the skill, on any OS, read and write the same plain JSON. Explanations are
+  // kept apart, so the words file stays the simple list the skill expects.
   source words = file("~/.lexicon/words.json") json
+  source notes = file("~/.lexicon/notes.json") json
+  source explainStatus = file("~/.lexicon/status.json") json
   source now = clock every 1m
   source said = android.speech
+  source ag = android.agents
 
   // The widget only works together with the AI: a global rule must tell the
   // assistant to use the lexicon. These are the usual instruction files of
@@ -77,13 +107,17 @@ widget "lexicon" {
   let rulesPath = rulesOpencode != "" ? "~/.config/opencode/AGENTS.md" : rulesClaude != "" ? "~/.claude/CLAUDE.md" : rulesCodex != "" ? "~/.codex/AGENTS.md" : rulesGemini != "" ? "~/.gemini/GEMINI.md" : "~/AGENTS.md"
 
   // The helper the widget runs: jq and coreutils only, on paths from $HOME.
+  // "explain" detaches a small runner so a slow answer isn't cut off after 30 s.
   let lexicon = """
 #!/bin/sh
 set -eu
 dir="$HOME/.lexicon"
 file="$dir/words.json"
+notes="$dir/notes.json"
+status="$dir/status.json"
 mkdir -p "$dir"
 [ -f "$file" ] || printf "[]\n" > "$file"
+[ -f "$notes" ] || printf "{}\n" > "$notes"
 case "$1" in
   add)
     w="$2"
@@ -91,13 +125,57 @@ case "$1" in
     jq --arg w "$w" --arg d "$d" "if (map(.word) | index(\$w)) then . else . + [{word: \$w, added: \$d, used: 0}] end" "$file" > "$file.tmp"
     mv "$file.tmp" "$file"
     ;;
+  rename)
+    w="$2"
+    n="$3"
+    if jq -e --arg n "$n" "map(.word) | index(\$n)" "$file" >/dev/null; then exit 0; fi
+    jq --arg w "$w" --arg n "$n" "map(if .word == \$w then .word = \$n else . end)" "$file" > "$file.tmp"
+    mv "$file.tmp" "$file"
+    jq --arg w "$w" --arg n "$n" "del(.[\$w], .[\$n])" "$notes" > "$notes.tmp"
+    mv "$notes.tmp" "$notes"
+    ;;
   remove)
     jq --arg w "$2" "map(select(.word != \$w))" "$file" > "$file.tmp"
     mv "$file.tmp" "$file"
+    jq --arg w "$2" "del(.[\$w])" "$notes" > "$notes.tmp"
+    mv "$notes.tmp" "$notes"
     ;;
   remove-old)
     jq --arg c "$2" "map(select(.added >= \$c))" "$file" > "$file.tmp"
     mv "$file.tmp" "$file"
+    ;;
+  explain)
+    w="$2"
+    l="$3"
+    a="$4"
+    runner="$dir/explain-run.sh"
+    cat > "$runner" <<'RUN'
+#!/bin/sh
+w="$1"
+l="$2"
+a="$3"
+dir="$HOME/.lexicon"
+notes="$dir/notes.json"
+status="$dir/status.json"
+prompt="Answer entirely in the language whose ISO 639-1 code is \"$l\" ($l means that language). Explain the word \"$w\": if it is not in that language, give its translation first, then one short definition. Plain text, one or two sentences, no markdown, no quotes, no title. Do not use tools."
+case "$a" in
+  ""|opencode) out="$(timeout 120 opencode run --archived --format default "$prompt" 2>/dev/null)" ;;
+  claude) out="$(timeout 120 claude -p "$prompt" 2>/dev/null)" ;;
+  codex) out="$(timeout 120 codex exec "$prompt" 2>/dev/null)" ;;
+  gemini) out="$(timeout 120 gemini -p "$prompt" 2>/dev/null)" ;;
+  *) out="" ;;
+esac
+out="$(printf '%s' "$out" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | tr '\n' ' ' | sed -e 's/  */ /g')"
+if [ -n "$out" ]; then
+  jq --arg w "$w" --arg t "$out" --arg l "$l" '.[$w] = {text: $t, lang: $l}' "$notes" > "$notes.tmp" && mv "$notes.tmp" "$notes"
+  jq -n --arg w "$w" '{word: $w, state: "done"}' > "$status"
+else
+  jq -n --arg w "$w" '{word: $w, state: "error"}' > "$status"
+fi
+RUN
+    chmod +x "$runner"
+    jq -n --arg w "$w" '{word: $w, state: "busy"}' > "$status"
+    setsid "$runner" "$w" "$l" "$a" </dev/null >/dev/null 2>&1 &
     ;;
 esac
 """
@@ -107,12 +185,102 @@ esac
   let old = list.filter(w => (parseTime(w.added) ?? now) < now - 30 * day)
   let byNew = list.sortBy(w => -(parseTime(w.added) ?? 0))
   let last = byNew[0]
+  let notesMap = (notes == null || notes == "") ? {} : notes
+  let statusMap = (explainStatus == null || explainStatus == "") ? {} : explainStatus
+
+  // The AI is the launcher's default coding agent; without one the new feature
+  // stays off. The switch is off by default because each explanation is a request.
+  let agentBin = ag.default == null ? "" : ag.default.bin
+  let aiReady = agentBin != ""
+  state explainOn = false persist
+  state popupWord = ""
+  state askWord = ""
+  state askTick = 0
+  state pendingWord = ""
+  state pendingAt = 0
+  state editWord = ""
+  state editText = ""
+  state editSaveTick = 0
+
+  let popupNoteRaw = get(notesMap, popupWord, null)
+  let popupNote = popupNoteRaw != null && (popupNoteRaw.lang ?? "") == lang() ? popupNoteRaw : null
+  let statusWord = get(statusMap, "word", "")
+  let statusState = get(statusMap, "state", "")
+  let explainFailed = statusWord == popupWord && statusState == "error"
+  let explainBusy = pendingWord == popupWord && popupWord != "" && popupNote == null && !explainFailed && now - pendingAt < 600
+  let editName = trim(editText)
+  let editDup = editName != "" && editName != editWord && any(list, w => w.word == editName)
+
+  // Every request bumps askTick, so asking for the same word twice still runs.
+  on askTick {
+    if askWord != "" {
+      pendingWord = askWord
+      pendingAt = now
+      run("bash -c ${sh(lexicon)} lexicon explain ${sh(askWord)} ${sh(lang())} ${sh(agentBin)}")
+    }
+  }
+
+  // A rename changes the word the explanation describes; drop the stale note.
+  on editSaveTick {
+    let n = editName
+    if editWord != "" && n != "" {
+      if n == editWord {
+        editWord = ""
+        editText = ""
+      } else if !any(list, w => w.word == n) {
+        run("bash -c ${sh(lexicon)} lexicon rename ${sh(editWord)} ${sh(n)}")
+        if popupWord == editWord { popupWord = "" }
+        editWord = ""
+        editText = ""
+      }
+    }
+  }
 
   // Dictation: when the microphone stops, add what was heard as one word.
   on said.final {
     if value {
       let w = trim(value)
-      if w != "" { run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}") }
+      if w != "" {
+        let note = get(notesMap, w, null)
+        run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
+        if explainOn && aiReady {
+          popupWord = w
+          if note == null || (note.lang ?? "") != lang() { askWord = w; askTick = askTick + 1 }
+        }
+      }
+    }
+  }
+
+  // The explanation card, shared by the tile's popup and the full view's.
+  component Explain(w) {
+    Column {
+      gap: 8
+      Row {
+        gap: 8
+        align: center
+        Text { text: w; style: title; weight: 1; maxLines: 1; font: sans }
+        Text { text: "✕"; color: muted; fontSize: 20; onTap: popupWord = "" }
+      }
+      if popupNote != null {
+        Text { text: popupNote.text ?? ""; style: body; font: sans }
+      } else if explainBusy {
+        Text { text: str.explainBusy; style: body; color: muted; font: sans }
+      } else if explainFailed {
+        Text { text: str.explainFailed; style: body; color: accent; font: sans }
+      } else {
+        Text { text: str.explainNone; style: body; color: muted; font: sans }
+      }
+      Row {
+        gap: 8
+        if popupNote == null && !explainBusy && aiReady {
+          Button {
+            text: explainFailed ? str.explainAgain : str.explainAsk
+            color: accent
+            onTap: { askWord = popupWord; askTick = askTick + 1 }
+          }
+        }
+        Button { text: str.close; color: muted; onTap: popupWord = "" }
+      }
     }
   }
 
@@ -154,10 +322,31 @@ esac
           weight: 1
           onSubmit: {
             let w = trim(value)
-            if w != "" { run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}") }
+            if w != "" {
+              let note = get(notesMap, w, null)
+              run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
+              if explainOn && aiReady {
+                popupWord = w
+                if note == null || (note.lang ?? "") != lang() { askWord = w; askTick = askTick + 1 }
+              }
+            }
           }
         }
       }
+    }
+
+    // The explanation of the last added word, over the tile until closed.
+    Popup {
+      visible: popupWord != ""
+      position: above
+      onDismiss: popupWord = ""
+      width: 320
+      padding: 14
+      background: surface
+      border: 1
+      borderColor: border
+      radius: 12 * corners
+      Explain { w: popupWord }
     }
   }
 
@@ -205,8 +394,27 @@ esac
             weight: 1
             onSubmit: {
               let w = trim(value)
-              if w != "" { run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}") }
+              if w != "" {
+                let note = get(notesMap, w, null)
+                run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}")
+                if explainOn && aiReady {
+                  popupWord = w
+                  if note == null || (note.lang ?? "") != lang() { askWord = w; askTick = askTick + 1 }
+                }
+              }
             }
+          }
+          Popup {
+            visible: popupWord != ""
+            position: below
+            onDismiss: popupWord = ""
+            width: 340
+            padding: 14
+            background: surface
+            border: 1
+            borderColor: border
+            radius: 12 * corners
+            Explain { w: popupWord }
           }
         }
 
@@ -216,6 +424,65 @@ esac
           text: str.note
           style: small
           color: muted
+        }
+
+        // The switch for the new feature, off by default. It only works with an
+        // installed agent, so without one the box stays empty and unmarked.
+        Row {
+          gap: 8
+          align: center
+          onTap: { if aiReady { explainOn = !explainOn } }
+          Text { text: str.explainSetting; weight: 1 }
+          if aiReady {
+            Text {
+              text: explainOn ? "☑" : "☐"
+              fontSize: 22
+              color: explainOn ? accent : muted
+            }
+          } else {
+            Text { text: "☐"; fontSize: 22; color: muted }
+          }
+        }
+        Text {
+          text: aiReady ? str.explainHint : str.explainUnavailable
+          style: small
+          color: muted
+        }
+
+        if editWord != "" {
+          Column {
+            gap: 6
+            padding: [0, 4]
+
+            Text { text: str.editTitle; style: label; color: muted }
+            Row {
+              gap: 8
+              align: center
+              Input {
+                text: editText
+                weight: 1
+                focus: true
+                onChange: editText = value
+                onSubmit: editSaveTick = editSaveTick + 1
+              }
+              Button {
+                text: str.save
+                color: editDup ? muted : accent
+                onTap: editSaveTick = editSaveTick + 1
+              }
+              Button {
+                text: str.cancel
+                color: muted
+                onTap: {
+                  editWord = ""
+                  editText = ""
+                }
+              }
+            }
+            if editDup {
+              Text { text: str.already; style: small; color: accent }
+            }
+          }
         }
 
         if len(old) > 0 {
@@ -243,7 +510,14 @@ esac
               padding: [12, 9]
               radius: 8 * corners
               background: alpha(foreground, 0.06)
-              Text { text: w.word; weight: 1; maxLines: 1 }
+              Text {
+                text: w.word
+                weight: 1
+                maxLines: 1
+                onTap: {
+                  if get(notesMap, w.word, null) != null || explainOn { popupWord = w.word }
+                }
+              }
               if (w.used ?? 0) > 0 {
                 Text { text: "×${w.used ?? 0}"; style: small; color: muted; maxLines: 1 }
               }
@@ -251,7 +525,28 @@ esac
                 Text { text: str.old; style: small; color: accent; maxLines: 1 }
               }
               Text { text: w.added; style: small; color: muted; maxLines: 1 }
-              Text { text: "✕"; color: muted; onTap: run("bash -c ${sh(lexicon)} lexicon remove ${sh(w.word)}") }
+              Text {
+                text: "✎"
+                color: muted
+                padding: [6, 0]
+                onTap: {
+                  editWord = w.word
+                  editText = w.word
+                }
+              }
+              Text {
+                text: "✕"
+                color: muted
+                padding: [4, 0]
+                onTap: {
+                  if popupWord == w.word { popupWord = "" }
+                  if editWord == w.word {
+                    editWord = ""
+                    editText = ""
+                  }
+                  run("bash -c ${sh(lexicon)} lexicon remove ${sh(w.word)}")
+                }
+              }
             }
           }
         }

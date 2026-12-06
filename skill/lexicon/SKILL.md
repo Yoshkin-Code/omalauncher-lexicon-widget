@@ -39,6 +39,10 @@ The file is the single source of truth for what the user is learning. Read it fr
 write it back after every change. When the list is long, keep only the words you actually use in your
 reply — never paste the whole list into an answer.
 
+The home-screen widget may keep short explanations beside the list in `notes.json`, the same folder. That
+file is a cache for the widget, not part of the list: don't read it when writing with the words, and don't
+write to it.
+
 ## Commands
 
 ### `/lexicon <word>` — add a word

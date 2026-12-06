@@ -14,14 +14,22 @@ needs the JSON file, nothing to install.
   The count turns accent-coloured while there are words older than 30 days.
 - **Add a word** in the tile's field, or tap the microphone and dictate it. A word that's already in the list
   isn't added twice.
+- **Explanations, off by default.** Turn on **explain new words** in the full view and every word you add is
+  sent to the launcher's default AI agent for a one- or two-sentence explanation in the phone's language — a
+  Russian user adding *refrigerator* gets *холодильник: бытовой прибор…*. The answer appears in a popup and is
+  cached in `notes.json`. Without an installed agent the switch stays empty, and the feature can't be turned on.
+  OpenCode, Claude Code, Codex and Gemini CLI are supported; the agent's own model is used.
 - **The full view** (tap the tile) lists every word newest first with its date and usage count, marks words
   older than 30 days, and removes one with ✕ or all old ones with one button.
+- **Edit a word:** tap ✎ on a row, change the spelling and save. A word already in the list is refused. Tapping
+  the word itself shows its explanation, if there is one, or offers to ask for one.
 - **In your language**: English and Russian for now; the widget follows the phone's language (OWL 16).
 - **Any agent**: the skill is plain Markdown and reads a plain JSON file, so it fits OpenCode, Claude Code,
   Codex, Gemini CLI or any other agent that can load a skill or custom instructions.
 - **One list**: the agent and the home screen read and write the same file, so a word saved in either place
   shows up in the other.
-- **Private**: the list is a local JSON file; nothing is sent anywhere.
+- **Private by default**: the list is a local JSON file. Explanations are off until you turn them on; then the
+  word you add goes to your AI agent and its provider, and the answer is cached locally.
 - **On only when the AI is set up for it**: if no global rule mentions the lexicon, the widget asks and stays
   inactive until one does (see [First start](#first-start)).
 
@@ -46,6 +54,21 @@ It is a JSON array that the widget and the skill both understand:
 `added` is `YYYY-MM-DD`; `used` may be missing and reads as 0. Edit it by hand if you like — the widget reads
 the file again the moment it changes, and the skill reads it fresh before every answer.
 
+The widget keeps explanations apart, in `~/.lexicon/notes.json` (on Windows,
+`%USERPROFILE%\.lexicon\notes.json`), so `words.json` stays the simple list the skill expects:
+
+```json
+{
+  "refrigerator": {
+    "text": "refrigerator — холодильник: бытовой прибор…",
+    "lang": "ru"
+  }
+}
+```
+
+`lang` is the language the explanation was written in. If the phone's language changes, the widget asks for
+a fresh one the next time you add that word. Removing or renaming a word drops its note.
+
 ## Requirements
 
 - **Omalauncher** for Android, with OWL 16 or newer (every current release). The dictation button uses
@@ -55,7 +78,11 @@ the file again the moment it changes, and the skill reads it fresh before every 
 - **`jq`** in the Arch userland (`pacman -S jq`); the widget's `requires` asks for it. The skill needs no
   shell tools at all.
 - **An AI agent** that can load a skill (`SKILL.md`) or custom instructions. The widget works without one, but
-  then nothing reads the list back.
+  then nothing reads the list back and explanations stay off.
+- **An agent that can answer without a terminal** for explanations: OpenCode (`opencode run`), Claude Code
+  (`claude -p`), Codex (`codex exec`) or Gemini CLI (`gemini -p`). The widget asks the launcher's default agent;
+  another default agent shows a failed explanation with a retry button. For OpenCode it uses the model chosen
+  in OpenCode's own config, the same one the model widget sets.
 - **A lexicon rule in the AI's global instructions**. The widget checks the usual files and stays inactive
   until it finds the rule; the setup screen offers to add it.
 
@@ -109,6 +136,10 @@ The files are watched, so the widget turns on as soon as the rule is there — a
 The rule lives in the AI's instructions, not in the widget, so it works for whichever of those agents you
 use.
 
+Explanations have a second condition: an AI agent must be installed and chosen as the launcher's default. If
+it isn't, the switch in the full view stays empty and the hint says so. Install one in the launcher's agent
+settings (the prompt bar's agent menu), then the switch becomes available.
+
 ### The rule
 
 ```markdown
@@ -124,12 +155,16 @@ On Windows, write `%USERPROFILE%\.lexicon\words.json` instead of the `~` path.
 
 - **Tile**: the field says "new word". Type and press Enter; the microphone starts and stops dictation and
   adds what it heard.
-- **Full view**: tap the tile. The list is newest first. Tap ✕ on a row to remove that word, or
-  **remove all old** to drop everything older than 30 days. Dates are the day each word was added.
+- **Explanations**: open the tile and turn on **explain new words** (off by default). The next word you add
+  opens a popup with its explanation in the phone's language; close it with ✕ or **close**. While the agent
+  is thinking the popup says so; if it can't answer, **try again** asks once more.
+- **Full view**: tap the tile. The list is newest first. Tap a word to see its explanation or ask for one;
+  tap ✎ to rename it (save with the keyboard's send key or the button); tap ✕ on a row to remove that word,
+  or **remove all old** to drop everything older than 30 days. Dates are the day each word was added.
 - **Dictation speaks the phone's language**, not the widget's: Android recognizes it with the phone's speech
   recognizer. A word in another language is best typed by hand.
 - **Usage counts** (`×3`) come from whatever uses the list. The skill bumps a word's count when it uses the
-  word in something it writes; adding or removing on the tile doesn't change the count.
+  word in something it writes; adding, explaining, editing or removing doesn't change the count.
 
 The skill's commands, from the agent:
 
@@ -145,10 +180,18 @@ See `skill/lexicon/SKILL.md` for the exact rules.
 
 - `source words = file("~/.lexicon/words.json") json` — re-read whenever the file changes, no polling. A
   missing file reads as empty, so the first word creates it.
-- The widget embeds a small `sh` helper: `jq` updates the JSON, and the word is passed through `sh()` so a
-  word with spaces or quotes stays one argument. No separate script, no path from one machine.
+- The widget embeds a small `sh` helper: `jq` updates the JSON, and words are passed through `sh()` so a word
+  with spaces or quotes stays one argument. No separate script, no path from one machine.
 - `source said = android.speech` adds the transcript when dictation stops. `strings { en { … } ru { … } }`
   keeps the text in the phone's language.
+- `source ag = android.agents` gives the launcher's default agent. **explain new words** is off by default;
+  when on, the helper writes `status.json`, starts `explain-run.sh` detached with `setsid` (so a slow model
+  isn't cut off by `run`'s 30-second limit), and the runner calls the agent without a terminal. The answer goes
+  to `notes.json`; the popup reads it from there and shows *asking…* until it arrives.
+- The runner keeps the word and explanation apart: `notes.json` maps a word to `{text, lang}`. The skill never
+  reads it, and `words.json` keeps only `word`, `added` and `used`.
+- Editing calls the helper's `rename`: one word is replaced in place, a duplicate target changes nothing, and
+  the old note is dropped so the next explanation matches the new spelling.
 - The widget is active when any of the global instruction files above contains `lexicon`. **add the rule**
   runs `grep -qi lexicon … || printf … >> …`, so it's a no-op once the rule is there; the same file watcher
   turns the widget on without a restart.
@@ -158,7 +201,7 @@ See `skill/lexicon/SKILL.md` for the exact rules.
 ## Updating
 
 Change `widget.owl`, bump `meta.version`, run `owl-check`, and copy it to the widgets folder again. Words stay
-in `words.json`, outside the widget file.
+in `words.json` and explanations in `notes.json`, outside the widget file.
 
 ## License
 
