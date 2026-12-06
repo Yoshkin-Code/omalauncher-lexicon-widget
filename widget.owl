@@ -7,7 +7,7 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; open it for the full list, usage counts, and to remove words older than 30 days."
-    version: "1.4"
+    version: "1.5"
     license: "MIT"
     category: "education"
   }
@@ -56,15 +56,51 @@ widget "lexicon" {
 
   requires { pacman: ["jq"] }
 
-  // The same words.json the lexicon skill reads and writes, so both stay in sync.
-  source words = file("~/.config/opencode/lexicon/words.json") json
+  // Words live in the home folder, not in one AI tool's config: the widget and
+  // the skill, on any OS, read and write the same plain JSON.
+  source words = file("~/.lexicon/words.json") json
   source now = clock every 1m
   source said = android.speech
-  // The widget only works together with the AI: its global rules must tell the
-  // assistant to use the lexicon. Until they do, it asks and stays inactive.
-  source rules = file("~/.config/opencode/AGENTS.md")
 
-  let ready = contains(lower(rules ?? ""), "lexicon")
+  // The widget only works together with the AI: a global rule must tell the
+  // assistant to use the lexicon. These are the usual instruction files of
+  // agents in Linux; until one names it, the widget asks and stays inactive.
+  source rulesOpencode = file("~/.config/opencode/AGENTS.md")
+  source rulesClaude = file("~/.claude/CLAUDE.md")
+  source rulesCodex = file("~/.codex/AGENTS.md")
+  source rulesGemini = file("~/.gemini/GEMINI.md")
+  source rulesAgents = file("~/AGENTS.md")
+
+  let ready = contains(lower(rulesOpencode ?? ""), "lexicon") || contains(lower(rulesClaude ?? ""), "lexicon") || contains(lower(rulesCodex ?? ""), "lexicon") || contains(lower(rulesGemini ?? ""), "lexicon") || contains(lower(rulesAgents ?? ""), "lexicon")
+
+  // "add the rule" writes to the first of those that exists; with none, it makes ~/AGENTS.md.
+  let rulesPath = rulesOpencode != "" ? "~/.config/opencode/AGENTS.md" : rulesClaude != "" ? "~/.claude/CLAUDE.md" : rulesCodex != "" ? "~/.codex/AGENTS.md" : rulesGemini != "" ? "~/.gemini/GEMINI.md" : "~/AGENTS.md"
+
+  // The helper the widget runs: jq and coreutils only, on paths from $HOME.
+  let lexicon = """
+#!/bin/sh
+set -eu
+dir="$HOME/.lexicon"
+file="$dir/words.json"
+mkdir -p "$dir"
+[ -f "$file" ] || printf "[]\n" > "$file"
+case "$1" in
+  add)
+    w="$2"
+    d="$(date +%F)"
+    jq --arg w "$w" --arg d "$d" "if (map(.word) | index(\$w)) then . else . + [{word: \$w, added: \$d, used: 0}] end" "$file" > "$file.tmp"
+    mv "$file.tmp" "$file"
+    ;;
+  remove)
+    jq --arg w "$2" "map(select(.word != \$w))" "$file" > "$file.tmp"
+    mv "$file.tmp" "$file"
+    ;;
+  remove-old)
+    jq --arg c "$2" "map(select(.added >= \$c))" "$file" > "$file.tmp"
+    mv "$file.tmp" "$file"
+    ;;
+esac
+"""
 
   let day = 24 * 60 * 60
   let list = (words == null || words == "") ? [] : words
@@ -76,7 +112,7 @@ widget "lexicon" {
   on said.final {
     if value {
       let w = trim(value)
-      if w != "" { run("bash ~/.config/opencode/lexicon/lexicon.sh add ${sh(w)}") }
+      if w != "" { run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}") }
     }
   }
 
@@ -118,7 +154,7 @@ widget "lexicon" {
           weight: 1
           onSubmit: {
             let w = trim(value)
-            if w != "" { run("bash ~/.config/opencode/lexicon/lexicon.sh add ${sh(w)}") }
+            if w != "" { run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}") }
           }
         }
       }
@@ -136,17 +172,17 @@ widget "lexicon" {
         Text { text: str.setupTitle; style: title }
         Text { text: str.setupText; style: body }
         Text { text: str.setupMissing; style: small; color: muted }
-        Text { text: "~/.config/opencode/AGENTS.md"; style: small; font: mono; color: muted }
+        Text { text: rulesPath; style: small; font: mono; color: muted }
 
         Button {
           text: str.setupAdd
           color: accent
-          onTap: run("""grep -qi lexicon ~/.config/opencode/AGENTS.md || printf '\n## Lexicon\n\nUse the lexicon skill for the words in ~/.config/opencode/lexicon/words.json: when you write text to the user, weave them in naturally where they fit, use each exactly as saved, and bump its used count when it is used.\n' >> ~/.config/opencode/AGENTS.md""")
+          onTap: run("grep -qi lexicon ${rulesPath} || printf '\n## Lexicon\n\nUse the lexicon skill for the words in ~/.lexicon/words.json: when you write text to the user, weave them in naturally where they fit, use each exactly as saved, and bump its used count when it is used.\n' >> ${rulesPath}")
         }
         Button {
           text: str.setupOpen
           color: muted
-          onTap: run("omarchy-edit ~/.config/opencode/AGENTS.md")
+          onTap: run("omarchy-edit ${rulesPath}")
         }
         Button {
           text: str.setupLater
@@ -169,7 +205,7 @@ widget "lexicon" {
             weight: 1
             onSubmit: {
               let w = trim(value)
-              if w != "" { run("bash ~/.config/opencode/lexicon/lexicon.sh add ${sh(w)}") }
+              if w != "" { run("bash -c ${sh(lexicon)} lexicon add ${sh(w)}") }
             }
           }
         }
@@ -186,7 +222,7 @@ widget "lexicon" {
           Button {
             text: str.removeOld(len(old))
             color: muted
-            onTap: run("bash ~/.config/opencode/lexicon/lexicon.sh remove-old ${sh(fmtTime(now - 30 * day, "yyyy-MM-dd"))}")
+            onTap: run("bash -c ${sh(lexicon)} lexicon remove-old ${sh(fmtTime(now - 30 * day, "yyyy-MM-dd"))}")
           }
         }
 
@@ -215,7 +251,7 @@ widget "lexicon" {
                 Text { text: str.old; style: small; color: accent; maxLines: 1 }
               }
               Text { text: w.added; style: small; color: muted; maxLines: 1 }
-              Text { text: "✕"; color: muted; onTap: run("bash ~/.config/opencode/lexicon/lexicon.sh remove ${sh(w.word)}") }
+              Text { text: "✕"; color: muted; onTap: run("bash -c ${sh(lexicon)} lexicon remove ${sh(w.word)}") }
             }
           }
         }

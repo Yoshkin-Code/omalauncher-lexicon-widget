@@ -1,17 +1,12 @@
 # lexicon
 
-A 2×2 home-screen widget for [Omalauncher](https://github.com/SimonSchubert/omalauncher), the Android launcher
-that runs Arch Linux and draws widgets in [OWL](https://github.com/SimonSchubert/omarchy-widgets/blob/main/docs/LANGUAGE.md).
+A 2×2 home-screen widget for [Omalauncher](https://github.com/SimonSchubert/omalauncher) and a portable
+vocabulary skill for your AI agent. Add a word on the home screen by typing or dictating it; the assistant
+meets it again when it writes to you. Both sides use one plain JSON list, with no lock-in to an AI vendor or
+an operating system.
 
-It keeps a personal vocabulary: add a word by typing or dictating right on the tile, see the newest one at a
-glance, and open the widget for the full list, usage counts and a 30-day cleanup.
-
-The words live in the same JSON file as the `lexicon` skill for [OpenCode](https://opencode.ai), so a word
-saved by your agent and a word dictated on the home screen end up in one list.
-
-<img src="preview.png" alt="the tile" width="180"> <img src="screen.png" alt="the full list" width="300">
-
-The screenshots show the Russian interface; the widget follows the phone's language and falls back to English.
+The widget is OWL, in the launcher. The skill is Markdown and works on Linux, macOS and Windows: it only
+needs the JSON file, nothing to install.
 
 ## Features
 
@@ -22,10 +17,34 @@ The screenshots show the Russian interface; the widget follows the phone's langu
 - **The full view** (tap the tile) lists every word newest first with its date and usage count, marks words
   older than 30 days, and removes one with ✕ or all old ones with one button.
 - **In your language**: English and Russian for now; the widget follows the phone's language (OWL 16).
-- **Private**: the list is a plain local JSON file; nothing is sent anywhere.
-- **Synced with the `lexicon` skill**: the agent's `/lexicon <word>` and the widget write the same file.
-- **On only when the AI is set up for it**: if the global rules don't mention the lexicon, the widget asks
-  and stays inactive until they do (see [First start](#first-start)).
+- **Any agent**: the skill is plain Markdown and reads a plain JSON file, so it fits OpenCode, Claude Code,
+  Codex, Gemini CLI or any other agent that can load a skill or custom instructions.
+- **One list**: the agent and the home screen read and write the same file, so a word saved in either place
+  shows up in the other.
+- **Private**: the list is a local JSON file; nothing is sent anywhere.
+- **On only when the AI is set up for it**: if no global rule mentions the lexicon, the widget asks and stays
+  inactive until one does (see [First start](#first-start)).
+
+## How the two sides meet
+
+One file, in the user's home folder:
+
+| system | file |
+|---|---|
+| Linux, macOS | `~/.lexicon/words.json` |
+| Windows | `%USERPROFILE%\.lexicon\words.json` |
+
+It is a JSON array that the widget and the skill both understand:
+
+```json
+[
+  { "word": "serendipity", "added": "2026-12-06", "used": 2 },
+  { "word": "wanderlust", "added": "2026-12-05", "used": 0 }
+]
+```
+
+`added` is `YYYY-MM-DD`; `used` may be missing and reads as 0. Edit it by hand if you like — the widget reads
+the file again the moment it changes, and the skill reads it fresh before every answer.
 
 ## Requirements
 
@@ -33,13 +52,12 @@ The screenshots show the Russian interface; the widget follows the phone's langu
   Android's speech recognizer, so it works on the phone. On an Omarchy desktop with the
   [Omalauncher plugin](https://github.com/SimonSchubert/omalauncher-omarchy-plugin) the tile and typing work,
   but there's no dictation.
-- **`jq`** in the Arch userland (`pacman -S jq`); the widget's `requires` asks for it, and `lexicon.sh`
-  uses it.
-- **`lexicon.sh`**, the small helper the widget runs to add, remove and prune words. Copy it from this repo;
-  the `lexicon` skill for OpenCode keeps its words in the same file but doesn't ship this script.
-- **A lexicon rule in the AI's global rules** (`~/.config/opencode/AGENTS.md`). The widget checks for it and
-  stays inactive until it's there; the setup screen offers to add it. This is what makes the assistant
-  actually use the words, not just store them.
+- **`jq`** in the Arch userland (`pacman -S jq`); the widget's `requires` asks for it. The skill needs no
+  shell tools at all.
+- **An AI agent** that can load a skill (`SKILL.md`) or custom instructions. The widget works without one, but
+  then nothing reads the list back.
+- **A lexicon rule in the AI's global instructions**. The widget checks the usual files and stays inactive
+  until it finds the rule; the setup screen offers to add it.
 
 ## Install
 
@@ -47,17 +65,21 @@ The screenshots show the Russian interface; the widget follows the phone's langu
 git clone https://github.com/Yoshkin-Code/omalauncher-lexicon-widget.git
 cd omalauncher-lexicon-widget
 
-mkdir -p ~/.config/omalauncher/widgets ~/.config/opencode/lexicon
+mkdir -p ~/.config/omalauncher/widgets
 cp widget.owl ~/.config/omalauncher/widgets/lexicon.owl
-cp lexicon.sh ~/.config/opencode/lexicon/lexicon.sh
-chmod +x ~/.config/opencode/lexicon/lexicon.sh
 ```
 
-The tile appears on home within a second; drag it where you like. If you already use the `lexicon` skill,
-point it at the same list and keep one copy of the script — the widget and the skill stay in sync because
-both read and write `~/.config/opencode/lexicon/words.json`.
+The tile appears on home within a second; drag it where you like. Then give the list to your agent:
 
-On the phone you can also check the file the way the launcher sees it:
+- **Skills**: copy `skill/lexicon` into your agent's skills folder — for example
+  `~/.config/opencode/skill/lexicon/` for OpenCode or `~/.claude/skills/lexicon/` for Claude Code. On
+  Windows those live under `%USERPROFILE%` instead of `~`.
+- **Custom instructions**: paste the rules from `skill/lexicon/SKILL.md` into the agent's instructions.
+
+Finally, add the rule that makes the assistant actually use the list to its **global instructions** (see
+[the snippet](#the-rule)). The widget's setup can do it for the common files; otherwise paste it yourself.
+
+On the phone you can also check the widget the way the launcher sees it:
 
 ```sh
 owl-check ~/.config/omalauncher/widgets/lexicon.owl
@@ -67,63 +89,71 @@ It prints the layout errors and a path to a PNG of the tile and of the full view
 
 ## First start
 
-The widget only turns on once the AI's global rules tell it to use the lexicon. It reads
-`~/.config/opencode/AGENTS.md`; if `lexicon` isn't mentioned there, the tile says **setup needed** and the
-widget stays inactive: no word field, no microphone, no list.
+The widget only turns on once a global AI rule mentions the lexicon. It looks for the word `lexicon` in the
+usual global instruction files of agents in Linux:
 
-Tap the tile to open the setup:
+- `~/.config/opencode/AGENTS.md` (OpenCode)
+- `~/.claude/CLAUDE.md` (Claude Code)
+- `~/.codex/AGENTS.md` (Codex)
+- `~/.gemini/GEMINI.md` (Gemini CLI)
+- `~/AGENTS.md` (the AGENTS.md convention)
 
-- **add the rule** appends a short `## Lexicon` section to that file for you;
-- **open the rules** opens the file in the editor (`omarchy-edit`) if you'd rather write your own;
+If none of them mentions it, the tile says **setup needed** and the widget stays inactive: no word field, no
+microphone, no list. Tap the tile to open the setup:
+
+- **add the rule** appends the snippet to the first of those files that exists (or creates `~/AGENTS.md`);
+- **open the rules** opens that file in the editor (`omarchy-edit`) if you'd rather write your own;
 - **not now** closes it and leaves the widget off.
 
-The file is watched, so the widget turns on as soon as the rule is there — and off again if you remove it.
+The files are watched, so the widget turns on as soon as the rule is there — and off again if you remove it.
+The rule lives in the AI's instructions, not in the widget, so it works for whichever of those agents you
+use.
 
-<img src="setup.png" alt="setup needed" width="180"> <img src="setup-screen.png" alt="the setup screen" width="300">
+### The rule
+
+```markdown
+## Lexicon
+
+Use the lexicon skill for the words in ~/.lexicon/words.json: when you write text to the user, weave them in
+naturally where they fit, use each exactly as saved, and bump its used count when it is used.
+```
+
+On Windows, write `%USERPROFILE%\.lexicon\words.json` instead of the `~` path.
 
 ## Use
 
-- **Tile**: the field says "new word" (or "слово" on a Russian phone). Type and press Enter; the microphone
-  starts and stops dictation and adds what it heard.
+- **Tile**: the field says "new word". Type and press Enter; the microphone starts and stops dictation and
+  adds what it heard.
 - **Full view**: tap the tile. The list is newest first. Tap ✕ on a row to remove that word, or
   **remove all old** to drop everything older than 30 days. Dates are the day each word was added.
-- **Dictation speaks the phone's language**, not the widget's: Android recognizes it with the phone's
-  speech recognizer. A word in another language is best typed by hand.
-- **Usage counts** (`×3`) come from whatever uses the list. The `lexicon` skill bumps a word's count when it
-  uses the word in something it writes; adding or removing on the tile doesn't change the count.
+- **Dictation speaks the phone's language**, not the widget's: Android recognizes it with the phone's speech
+  recognizer. A word in another language is best typed by hand.
+- **Usage counts** (`×3`) come from whatever uses the list. The skill bumps a word's count when it uses the
+  word in something it writes; adding or removing on the tile doesn't change the count.
 
-The list is `~/.config/opencode/lexicon/words.json`:
+The skill's commands, from the agent:
 
-```json
-[
-  { "word": "serendipity", "added": "2026-12-06", "used": 2 },
-  { "word": "эйфория", "added": "2026-12-05", "used": 0 }
-]
-```
+- add a word;
+- write a short text with a few saved words;
+- list the words;
+- remove one or several;
+- offer to drop the words older than a month.
 
-`added` is `YYYY-MM-DD`, `used` may be missing (read as 0). Edit it by hand if you like; the widget reads the
-file again the moment it changes. The helper does the same work from a shell:
-
-```sh
-lexicon.sh add "serendipity"        # append with today's date, unless it's already there
-lexicon.sh remove "serendipity"     # drop it
-lexicon.sh use "serendipity"        # bump the usage count
-lexicon.sh remove-old 2026-11-06    # drop everything added before that date
-```
+See `skill/lexicon/SKILL.md` for the exact rules.
 
 ## How it works
 
-- `source words = file("~/.config/opencode/lexicon/words.json") json` — re-read whenever the file changes,
-  no polling. A missing file reads as empty, so the first word creates it.
-- Adding and removing run `lexicon.sh` through `run("bash … ${sh(word)}")`, so a word with spaces or quotes
-  stays one argument. Only `jq` and coreutils are needed.
+- `source words = file("~/.lexicon/words.json") json` — re-read whenever the file changes, no polling. A
+  missing file reads as empty, so the first word creates it.
+- The widget embeds a small `sh` helper: `jq` updates the JSON, and the word is passed through `sh()` so a
+  word with spaces or quotes stays one argument. No separate script, no path from one machine.
 - `source said = android.speech` adds the transcript when dictation stops. `strings { en { … } ru { … } }`
   keeps the text in the phone's language.
-- `source rules = file("~/.config/opencode/AGENTS.md")` and `contains(lower(rules), "lexicon")` decide whether
-  the widget is active. **add the rule** runs `grep -qi lexicon … || printf … >> …`, so it's a no-op once the
-  rule is there; the same file watcher turns the widget on without a restart.
-- One self-contained `.owl` file: copy it, and the launcher does the rest. The helper script is a separate
-  file because the same script is shared with the skill.
+- The widget is active when any of the global instruction files above contains `lexicon`. **add the rule**
+  runs `grep -qi lexicon … || printf … >> …`, so it's a no-op once the rule is there; the same file watcher
+  turns the widget on without a restart.
+- One self-contained `.owl` file: copy it, and the launcher does the rest. The skill is one Markdown file and
+  one JSON path; nothing to build.
 
 ## Updating
 
