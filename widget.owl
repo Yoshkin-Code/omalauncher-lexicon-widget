@@ -7,7 +7,7 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Words you're learning: add them by typing or dictating on the tile, see how often your AI assistant uses them, and open it for the full list, explanations and editing."
-    version: "1.16"
+    version: "1.17"
     license: "MIT"
     category: "productivity"
   }
@@ -255,7 +255,13 @@ esac
   let statusState = get(statusMap, "state", "")
   let explainFailed = statusWord == popupWord && statusState == "error"
   let explainBusy = pendingWord == popupWord && popupWord != "" && popupNote == null && !explainFailed && now - pendingAt < 600
-  let editName = trim(editText)
+
+  // One word as it is stored, the shape the skill uses too: lower case, one space
+  // between words, no punctuation around it. Dictation ends a word with a dot and
+  // typing brings stray quotes and spaces; without a letter or digit left there is
+  // no word, and the input is dropped.
+  let wordPattern = "(?s)^[\\p{P}\\p{S}\\s]*([\\p{L}\\p{N}](?:[\\s\\S]*[\\p{L}\\p{N}])?)[\\p{P}\\p{S}\\s]*$"
+  let editName = join(words(lower(match(trim(editText), wordPattern)[0] ?? "")), " ")
   let editDup = editName != "" && editName != editWord && any(list, w => w.word == editName)
 
   // Every request bumps askTick, so asking for the same word twice still runs.
@@ -287,7 +293,7 @@ esac
   // Dictation: when the microphone stops, add what was heard as one word.
   on said.final {
     if value {
-      let w = trim(value)
+      let w = join(words(lower(match(trim(value), wordPattern)[0] ?? "")), " ")
       if w != "" {
         let note = get(notesMap, w, null)
         if !any(list, x => x.word == w) {
@@ -376,7 +382,7 @@ esac
             clear: true
             weight: 1
             onSubmit: {
-              let w = trim(value)
+              let w = join(words(lower(match(trim(value), wordPattern)[0] ?? "")), " ")
               if w != "" {
                 let note = get(notesMap, w, null)
                 if !any(list, x => x.word == w) {
@@ -456,7 +462,7 @@ esac
               clear: true
               weight: 1
               onSubmit: {
-                let w = trim(value)
+                let w = join(words(lower(match(trim(value), wordPattern)[0] ?? "")), " ")
                 if w != "" {
                   let note = get(notesMap, w, null)
                   if !any(list, x => x.word == w) {

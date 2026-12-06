@@ -192,6 +192,9 @@ On Windows, write `%USERPROFILE%\.lexicon\words.json` instead of the `~` path.
 
 - **Tile**: the field says "new word". Type and press Enter; the microphone turns white while it listens,
   and another tap stops the dictation and adds what it heard.
+- **One shape per word**: what you type or dictate is stored lower case, with one space between words and
+  no punctuation around them, so a dictated *Sustainable.* becomes `sustainable`. Hyphens and apostrophes
+  inside the word stay, and an entry with no letter or digit left is dropped.
 - **Explanations**: open the tile and turn on **explain new words** (off by default). The next word you add
   opens a popup with its explanation in the phone's language; close it with ✕ or **close**. While the agent
   is thinking the popup says so; if it can't answer, **try again** asks once more.
