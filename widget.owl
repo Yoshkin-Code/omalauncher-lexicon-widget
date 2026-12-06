@@ -7,15 +7,19 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Personal vocabulary: words you're learning. Add them by typing or dictating right from the tile; the assistant can explain each new word in your language; open it for the full list, usage counts, editing, and to remove words older than 30 days."
-    version: "1.10"
+    version: "1.11"
     license: "MIT"
     category: "education"
   }
+
+  // Material Design Icons' microphone, the same one as the key bar's dictation key.
+  asset micIcon = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iY3VycmVudENvbG9yIiBkPSJNMTIsMTRjMS42NiwwIDMsLTEuMzQgMywtM1Y1YzAsLTEuNjYgLTEuMzQsLTMgLTMsLTNTOSwzLjM0IDksNXY2YzAsMS42NiAxLjM0LDMgMywzek0xNywxMWMwLDIuNzYgLTIuMjQsNSAtNSw1cy01LC0yLjI0IC01LC01SDVjMCwzLjUzIDIuNjEsNi40MyA2LDYuOTJWMjFoMnYtMy4wOGMzLjM5LC0wLjQ5IDYsLTMuMzkgNiwtNi45MmgtMnoiLz48L3N2Zz4="
 
   // Read in the phone's language: Russian here, English everywhere else.
   strings {
     en {
       title: "lexicon"
+      voice: "voice"
       empty: "no words yet"
       placeholderTile: "new word"
       placeholderScreen: "type or dictate a word"
@@ -49,6 +53,7 @@ widget "lexicon" {
     }
     ru {
       title: "лексикон"
+      voice: "голос"
       empty: "пока пусто"
       placeholderTile: "слово"
       placeholderScreen: "наберите или продиктуйте слово"
@@ -335,7 +340,6 @@ esac
         Row {
           gap: 6
           align: center
-          Text { text: said.listening ? "⏹" : "🎤"; fontSize: 22; onTap: speech("toggle") }
           Input {
             placeholder: str.placeholderTile
             clear: true
@@ -355,6 +359,7 @@ esac
               }
             }
           }
+          Image { src: micIcon; size: 22; tint: said.listening ? red : foreground; label: str.voice; onTap: speech("toggle") }
         }
       }
     }
@@ -405,7 +410,6 @@ esac
           Row {
             gap: 8
             align: center
-            Text { text: said.listening ? "⏹" : "🎤"; fontSize: 22; onTap: speech("toggle") }
             Input {
               placeholder: str.placeholderScreen
               clear: true
@@ -425,6 +429,7 @@ esac
                 }
               }
             }
+            Image { src: micIcon; size: 22; tint: said.listening ? red : foreground; label: str.voice; onTap: speech("toggle") }
           }
 
           // Dictation is Android's own speech recognition, in the phone's language:
