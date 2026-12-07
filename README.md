@@ -33,6 +33,9 @@ words in English rather than anyone's own list.
   older than 30 days, and removes one with ✕ or all old ones with one button.
 - **How often words appear**, set in the full view: 2% by default, meaning about one reply in fifty uses a
   saved word. It is written to `config.json`, the same file the skill reads, so a change applies at once.
+- **Where words appear**, set in the full view: chat, voice, or both (both by default). Written to
+  `config.json` too, so the skill reads it and can keep a word to written replies, to spoken ones, or to
+  either.
 - **Edit a word:** tap ✎ on a row, change the spelling and save. A word already in the list is refused. Tapping
   the word itself shows its explanation, if there is one, or offers to ask for one.
 - **In your language**: English and Russian for now; the widget follows the phone's language (OWL 16).

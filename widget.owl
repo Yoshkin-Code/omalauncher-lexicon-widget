@@ -7,7 +7,7 @@ widget "lexicon" {
   meta {
     owl: 16
     description: "Words you're learning: add them by typing or dictating on the tile, see how often your AI assistant uses them, and open it for the full list, explanations and editing."
-    version: "1.17"
+    version: "1.18"
     license: "MIT"
     category: "productivity"
   }
@@ -47,6 +47,11 @@ widget "lexicon" {
       explainAgain: "try again"
       rateSetting: "how often words appear"
       rateHint: "The share of the assistant's replies that carry a saved word; 2% by default. The slash command always uses them."
+      modeSetting: "where words appear"
+      modeHint: "Written replies, spoken replies, or both. The skill reads the same config.json."
+      modeChat: "chat"
+      modeVoice: "voice"
+      modeBoth: "both"
       close: "close"
       editTitle: "rename word"
       save: "save"
@@ -83,6 +88,11 @@ widget "lexicon" {
       explainAgain: "повторить"
       rateSetting: "как часто слова появляются"
       rateHint: "Доля ответов ассистента, в которых появляется сохранённое слово; по умолчанию 2%. Команда слэш лексикон использует их всегда."
+      modeSetting: "где слова появляются"
+      modeHint: "В письменных ответах, в голосовых или в обоих. Скилл читает тот же config.json."
+      modeChat: "чат"
+      modeVoice: "голос"
+      modeBoth: "оба"
       close: "закрыть"
       editTitle: "переименовать слово"
       save: "сохранить"
@@ -170,8 +180,14 @@ case "$1" in
     ;;
   rate)
     r="$2"
-    [ -f "$config" ] || printf '{"rate": 2}\n' > "$config"
-    jq --argjson r "$r" "{rate: \$r}" "$config" > "$config.tmp"
+    [ -f "$config" ] || printf '{"rate": 2, "mode": "both"}\n' > "$config"
+    jq --argjson r "$r" '.rate = $r' "$config" > "$config.tmp"
+    mv "$config.tmp" "$config"
+    ;;
+  mode)
+    m="$2"
+    [ -f "$config" ] || printf '{"rate": 2, "mode": "both"}\n' > "$config"
+    jq --arg m "$m" '.mode = $m' "$config" > "$config.tmp"
     mv "$config.tmp" "$config"
     ;;
   explain)
@@ -234,6 +250,7 @@ esac
   let cfg = shownConfig ?? config
   let cfgMap = (cfg == null || cfg == "") ? {} : cfg
   let rate = clamp(int(num(get(cfgMap, "rate", 2)) ?? 2), 1, 100)
+  let mode = get(cfgMap, "mode", "both")
 
   // The AI is the launcher's default coding agent; without one the new feature
   // stays off. The switch is off by default because each explanation is a request.
@@ -547,6 +564,42 @@ esac
             }
           }
           Text { text: str.rateHint; style: small; color: muted }
+
+          // Where the assistant uses a saved word: written replies, spoken replies,
+          // or both. The skill reads the same config.json, so a change applies at once.
+          Row {
+            gap: 6
+            align: center
+            Text { text: str.modeSetting; weight: 1 }
+            Text {
+              text: str.modeChat
+              fontSize: 15
+              color: mode == "chat" ? foreground : muted
+              background: mode == "chat" ? alpha(accent, 0.16) : alpha(foreground, 0.06)
+              radius: 8 * corners
+              padding: [6, 10]
+              onTap: { if mode != "chat" { shownConfig = merge(cfgMap, {mode: "chat"}); run("bash -c ${sh(lexicon)} lexicon mode chat") } }
+            }
+            Text {
+              text: str.modeVoice
+              fontSize: 15
+              color: mode == "voice" ? foreground : muted
+              background: mode == "voice" ? alpha(accent, 0.16) : alpha(foreground, 0.06)
+              radius: 8 * corners
+              padding: [6, 10]
+              onTap: { if mode != "voice" { shownConfig = merge(cfgMap, {mode: "voice"}); run("bash -c ${sh(lexicon)} lexicon mode voice") } }
+            }
+            Text {
+              text: str.modeBoth
+              fontSize: 15
+              color: mode == "both" ? foreground : muted
+              background: mode == "both" ? alpha(accent, 0.16) : alpha(foreground, 0.06)
+              radius: 8 * corners
+              padding: [6, 10]
+              onTap: { if mode != "both" { shownConfig = merge(cfgMap, {mode: "both"}); run("bash -c ${sh(lexicon)} lexicon mode both") } }
+            }
+          }
+          Text { text: str.modeHint; style: small; color: muted }
 
           if editWord != "" {
             Column {
