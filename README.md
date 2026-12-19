@@ -15,8 +15,7 @@ Windows, needing only the JSON file.
 |---|---|
 | ![The 2×2 tile on home, with a word and the new-word field](preview.png) | ![My words with search, sorting and mention counts](screenshots/view.png) |
 
-`preview.png` is the picture for the widget store; `owl-check` draws it, and it uses a few example
-words in English rather than anyone's own list.
+Both screenshots use the English interface and sample words. `preview.png` is also the store preview.
 
 ## Features
 
@@ -25,8 +24,8 @@ words in English rather than anyone's own list.
 - **Add a word** in the tile's field, or tap the microphone and dictate it. A word that's already in the list
   isn't added twice.
 - **Automatic explanations, off by default.** Turn on **Explain new words** in Settings and every new word is
-  sent to the launcher's default AI agent for a one- or two-sentence explanation in the phone's language — a
-  Russian user adding *refrigerator* gets *холодильник: бытовой прибор…*. The answer appears on the word's
+  sent to the launcher's default AI agent for a short explanation in the phone's language. For example,
+  on an English phone, *lucid* might get “Clear and easy to understand.” The answer appears on the word's
   detail page and is cached in `notes.json`. Without an installed agent the switch stays off.
   OpenCode, Claude Code, Codex and Gemini CLI are supported; the agent's own model is used.
 - **My words** (tap the tile) lists words newest first with their dates and usage counts. Search as you type
@@ -37,7 +36,8 @@ words in English rather than anyone's own list.
   `config.json` too, so the skill reads it and can keep a word to written replies, to spoken ones, or to
   either.
 - **Word details:** tap a row to read or request an explanation, rename a word, or delete it with confirmation.
-- **In your language**: English and Russian for now; the widget follows the phone's language (OWL 16).
+- **Language**: the interface switches to Russian on Russian-language phones and defaults to English
+  everywhere else. Dates and AI explanations follow the phone's language independently.
 - **Any agent**: the [skill](https://github.com/Yoshkin-Code/lexicon) is plain Markdown and reads a plain
   JSON file, so it fits OpenCode, Claude Code, Codex, Gemini CLI or any other agent that can load a skill or
   custom instructions.
@@ -74,15 +74,15 @@ The widget keeps explanations apart, in `~/.lexicon/notes.json` (on Windows,
 
 ```json
 {
-  "refrigerator": {
-    "text": "refrigerator — холодильник: бытовой прибор…",
-    "lang": "ru"
+  "lucid": {
+    "text": "Clear and easy to understand.",
+    "lang": "en"
   }
 }
 ```
 
-`lang` is the language the explanation was written in. If the phone's language changes, the widget asks for
-a fresh one the next time you add that word. Removing or renaming a word drops its note.
+`lang` is the language the explanation was written in. If the phone's language changes, open the word
+and tap **Ask the assistant** for a fresh explanation. Removing or renaming a word drops its note.
 
 The rate is a second small file beside them, `~/.lexicon/config.json`:
 
@@ -249,7 +249,8 @@ See the [skill repository](https://github.com/Yoshkin-Code/lexicon) for the exac
 
 ## Updating
 
-Change `widget.owl`, bump `meta.version`, run `owl-check`, and copy it to the widgets folder again. Words stay
+Keep `en` as the default in `strings` and publish screenshots with English labels, dates and sample words.
+Change `widget.owl`, bump `meta.version`, copy it to the widgets folder and run `owl-check`. Words stay
 in `words.json` and explanations in `notes.json`, outside the widget file.
 
 ## License
