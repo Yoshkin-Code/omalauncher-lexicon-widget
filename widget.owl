@@ -1,6 +1,4 @@
 widget "lexicon" {
-  page: 1
-  order: 10
   size: 2x2
   minSize: 2x2
   padding: 9
