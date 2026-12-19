@@ -13,7 +13,7 @@ Windows, needing only the JSON file.
 
 | the tile | the full view |
 |---|---|
-| ![The 2×2 tile on home, with a word and the new-word field](preview.png) | ![The full view: the word list, the explain switch and how often words appear](screenshots/view.png) |
+| ![The 2×2 tile on home, with a word and the new-word field](preview.png) | ![My words with search, sorting and mention counts](screenshots/view.png) |
 
 `preview.png` is the picture for the widget store; `owl-check` draws it, and it uses a few example
 words in English rather than anyone's own list.
@@ -21,31 +21,30 @@ words in English rather than anyone's own list.
 ## Features
 
 - **The tile**, 2×2 (and no smaller), shows the number of words, the newest word and how often it's been used.
-  The count turns accent-coloured while there are words older than 30 days.
+  The count is highlighted while there are words older than 30 days.
 - **Add a word** in the tile's field, or tap the microphone and dictate it. A word that's already in the list
   isn't added twice.
-- **Explanations, off by default.** Turn on **explain new words** in the full view and every word you add is
+- **Automatic explanations, off by default.** Turn on **Explain new words** in Settings and every new word is
   sent to the launcher's default AI agent for a one- or two-sentence explanation in the phone's language — a
-  Russian user adding *refrigerator* gets *холодильник: бытовой прибор…*. The answer appears in a popup and is
-  cached in `notes.json`. Without an installed agent the switch stays empty, and the feature can't be turned on.
+  Russian user adding *refrigerator* gets *холодильник: бытовой прибор…*. The answer appears on the word's
+  detail page and is cached in `notes.json`. Without an installed agent the switch stays off.
   OpenCode, Claude Code, Codex and Gemini CLI are supported; the agent's own model is used.
-- **The full view** (tap the tile) lists every word newest first with its date and usage count, marks words
-  older than 30 days, and removes one with ✕ or all old ones with one button.
-- **How often words appear**, set in the full view: 2% by default, meaning about one reply in fifty uses a
+- **My words** (tap the tile) lists words newest first with their dates and usage counts. Search as you type
+  and sort by date, alphabet or usage. Words older than 30 days are marked.
+- **Frequency**, in Settings: 2% by default, meaning about one reply in fifty uses a
   saved word. It is written to `config.json`, the same file the skill reads, so a change applies at once.
-- **Where words appear**, set in the full view: chat, voice, or both (both by default). Written to
+- **Where to use words**, in Settings: chat, voice, or both (both by default). Written to
   `config.json` too, so the skill reads it and can keep a word to written replies, to spoken ones, or to
   either.
-- **Edit a word:** tap ✎ on a row, change the spelling and save. A word already in the list is refused. Tapping
-  the word itself shows its explanation, if there is one, or offers to ask for one.
+- **Word details:** tap a row to read or request an explanation, rename a word, or delete it with confirmation.
 - **In your language**: English and Russian for now; the widget follows the phone's language (OWL 16).
 - **Any agent**: the [skill](https://github.com/Yoshkin-Code/lexicon) is plain Markdown and reads a plain
   JSON file, so it fits OpenCode, Claude Code, Codex, Gemini CLI or any other agent that can load a skill or
   custom instructions.
 - **One list**: the agent and the home screen read and write the same file, so a word saved in either place
   shows up in the other.
-- **Private by default**: the list is a local JSON file. Explanations are off until you turn them on; then the
-  word you add goes to your AI agent and its provider, and the answer is cached locally.
+- **Private by default**: the list is a local JSON file. Requesting an explanation sends that word to your
+  AI agent and its provider. Automatic requests for new words are opt-in.
 - **On only when the AI is set up for it**: if no global rule mentions the lexicon, the widget asks and stays
   inactive until one does (see [First start](#first-start)).
 
@@ -193,20 +192,21 @@ On Windows, write `%USERPROFILE%\.lexicon\words.json` instead of the `~` path.
 
 ## Use
 
-- **Tile**: the field says "new word". Type and press Enter; the microphone turns white while it listens,
+- **Tile**: type a word and press Enter; the microphone changes colour while it listens,
   and another tap stops the dictation and adds what it heard.
 - **One shape per word**: what you type or dictate is stored lower case, with one space between words and
   no punctuation around them, so a dictated *Sustainable.* becomes `sustainable`. Hyphens and apostrophes
   inside the word stay, and an entry with no letter or digit left is dropped.
-- **Explanations**: open the tile and turn on **explain new words** (off by default). The next word you add
-  opens a popup with its explanation in the phone's language; close it with ✕ or **close**. While the agent
-  is thinking the popup says so; if it can't answer, **try again** asks once more.
-- **Full view**: tap the tile. The list is newest first. Tap a word to see its explanation or ask for one;
-  tap ✎ to rename it (save with the keyboard's send key or the button); tap ✕ on a row to remove that word,
-  or **remove all old** to drop everything older than 30 days. Dates are the day each word was added.
-- **The rate**: in the full view, tap − or + beside **how often words appear** to change it in steps of one
-  percent, from 1 to 100; hold for faster steps. At 2%, about one reply in fifty carries a word. The skill
-  picks it up immediately, so there's nothing else to save.
+- **Find or add**: tap the tile and start typing. Enter opens an exact match or the first result; with no
+  matches it saves the new word. Tap **+ Add** to save a shorter word even if it matches part of another.
+  Tap **Newest first** to change the order.
+- **Word details**: tap a row to see its meaning. **Ask the assistant** requests an explanation even when
+  automatic explanations are off. With them on, adding a new word in the full view opens its details;
+  adding from home leaves the explanation there for later. **Try again** retries a failed request.
+- **Edit or delete**: tap **Rename** and save with Enter or **Save**. **Delete** asks first, as does
+  **Remove older words** in Settings, which applies to all words more than 30 days old.
+- **Settings**: use the slider to change frequency from 1 to 100%, or tap − or + for one-percent steps.
+  Choose chat, voice or both, and turn automatic explanations on or off. Changes apply immediately.
 - **Dictation speaks the phone's language**, not the widget's: Android recognizes it with the phone's speech
   recognizer. A word in another language is best typed by hand.
 - **Usage counts** (`×3`) come from whatever uses the list. The skill bumps a word's count when it uses the
@@ -233,7 +233,7 @@ See the [skill repository](https://github.com/Yoshkin-Code/lexicon) for the exac
 - `source ag = android.agents` gives the launcher's default agent. **explain new words** is off by default;
   when on, the helper writes `status.json`, starts `explain-run.sh` detached with `setsid` (so a slow model
   isn't cut off by `run`'s 30-second limit), and the runner calls the agent without a terminal. The answer goes
-  to `notes.json`; the popup reads it from there and shows *asking…* until it arrives.
+  to `notes.json`; the word's detail page reads it from there and shows *asking…* until it arrives.
 - The runner keeps the word and explanation apart: `notes.json` maps a word to `{text, lang}`. The skill never
   reads it, and `words.json` keeps only `word`, `added` and `used`.
 - `source config = file("~/.lexicon/config.json") json` reads the rate; the helper's `rate` case writes it with
